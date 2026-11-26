@@ -2421,7 +2421,9 @@ export default function Admin() {
                       name_en: subcatForm.name_en.trim(),
                       name_bn: subcatForm.name_bn.trim(),
                       image_url: subcatForm.image_url.trim(),
-                      sort_order: subcatForm.sort_order,
+                      sort_order: editingSubcat
+                        ? subcatForm.sort_order
+                        : (subcatForm.sort_order > 0 ? subcatForm.sort_order : catSubs.length),
                     };
 
                     if (editingSubcat) {

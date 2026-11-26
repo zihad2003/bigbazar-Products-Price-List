@@ -5,7 +5,7 @@ import { ProductCard, ProductSkeleton } from '../components/ProductCard';
 import SubcategorySeoBlock from '../components/SubcategorySeoBlock';
 import { bigBazarApi } from '../api/client';
 import { useLanguage } from '../contexts/LanguageContext';
-import { getSubcategoriesForCategory, TOP_CATEGORIES } from '../data/categories';
+import { getSubcategoriesForCategory, TOP_CATEGORIES, buildSubMetaMap, sortSubcategoriesAuto } from '../data/categories';
 import { useDebounce } from '../hooks/useDebounce';
 import { sanitizeInput } from '../utils/security';
 
@@ -21,6 +21,7 @@ export default function Products() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [subcategoriesData, setSubcategoriesData] = useState(null);
+  const [subMetaMap, setSubMetaMap] = useState({});
 
   const selectedCategory = searchParams.get('category') || 'All';
   const selectedSubcategory = searchParams.get('subcategory') || '';
@@ -42,6 +43,9 @@ export default function Products() {
   const autoRetriedRef = useRef(false);
 
   useEffect(() => {
+    bigBazarApi.from('subcategory-counts').select('*').then(({ data }) => {
+      if (Array.isArray(data)) setSubMetaMap(buildSubMetaMap(data));
+    });
     bigBazarApi.from('site_settings').select('*').then(({ data }) => {
       if (!data) return;
       const isArray = Array.isArray(data);
@@ -179,7 +183,10 @@ export default function Products() {
   }, [hasMore, loadMore, products.length]);
 
   const currentCat = CATEGORIES.find((c) => c.id === selectedCategory);
-  const availableSubcategories = getSubcategoriesForCategory(selectedCategory, subcategoriesData);
+  const availableSubcategories = sortSubcategoriesAuto(
+    getSubcategoriesForCategory(selectedCategory, subcategoriesData),
+    subMetaMap
+  );
   const activeSub = availableSubcategories.find((s) => s.id === selectedSubcategory)
     || (selectedSubcategory
       ? {

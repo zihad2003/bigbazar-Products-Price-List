@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Search, ShoppingBag, Truck, CreditCard, CheckCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import HeroSlider from '../components/sliders/HeroSlider';
@@ -11,7 +12,15 @@ import { calculatePrice } from '../utils/pricing';
 import { getOptimizedUrl, mediaSizes } from '../utils/media';
 import { useLanguage } from '../contexts/LanguageContext';
 import { extractInstagramId } from '../utils/instagram';
-import { getSubcategoriesForCategory, getAllSubcategories, resolveSubcategoryImage } from '../data/categories';
+import {
+  getSubcategoriesForCategory,
+  getAllSubcategories,
+  resolveSubcategoryImage,
+  normalizeSubKey,
+  getSubcategoryMeta,
+  sortSubcategoriesAuto,
+  buildSubMetaMap,
+} from '../data/categories';
 import { useDebounce } from '../hooks/useDebounce';
 import { sanitizeInput } from '../utils/security';
 import Reveal from '../components/Reveal';
@@ -81,26 +90,64 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
   const [settingsLoading, setSettingsLoading] = useState(!siteSettings.main_slides?.length);
 
   const [subCounts, setSubCounts] = useState({});
+  const [subMetaRaw, setSubMetaRaw] = useState({});
+  const [hoveredSubKey, setHoveredSubKey] = useState(null);
 
-  // Fetch subcategory counts
+  // Fetch subcategory counts + latest product per subcategory
   useEffect(() => {
     bigBazarApi.from('subcategory-counts').select('*').then(({ data }) => {
-      if (data && Array.isArray(data)) {
+      if (Array.isArray(data)) {
         const countsMap = {};
         data.forEach(item => {
           if (item.subcategory) countsMap[item.subcategory] = item.count;
         });
         setSubCounts(countsMap);
+        setSubMetaRaw(buildSubMetaMap(data));
       }
     });
   }, []);
 
-  // Compute active subcategories based on selected category, filtering out empty ones
+  // Merge loaded products so newly uploaded products immediately reflect in ordering & hover preview
+  const subMetaMap = useMemo(() => {
+    const merged = { ...subMetaRaw };
+    if (Array.isArray(products)) {
+      for (const p of products) {
+        const sub = String(p?.subcategory || '').trim();
+        if (!sub) continue;
+        const pTime = p.created_at ? new Date(p.created_at).getTime() : 0;
+        const norm = normalizeSubKey(sub);
+        const existing = merged[sub] || merged[norm];
+        const existingTime = existing?.latest_at ? new Date(existing.latest_at).getTime() : 0;
+        if (!existing || pTime >= existingTime) {
+          const img = p.image_url || (Array.isArray(p.images) ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0]?.url) : '') || '';
+          const entry = {
+            count: existing?.count || 1,
+            latest_at: p.created_at || existing?.latest_at || null,
+            latest_product: {
+              id: p.id,
+              name: p.name || '',
+              price: Number(p.price) || 0,
+              image_url: img,
+              created_at: p.created_at || null,
+            },
+          };
+          merged[sub] = entry;
+          if (norm) merged[norm] = entry;
+        }
+      }
+    }
+    return merged;
+  }, [subMetaRaw, products]);
+
+  // Compute active subcategories and auto-order by latest uploaded product
   const rawSubcategories = selectedCategory && selectedCategory !== 'All'
     ? getSubcategoriesForCategory(selectedCategory, subcategoriesData)
-    : getAllSubcategories(subcategoriesData, 12);
+    : getAllSubcategories(subcategoriesData, 16);
 
-  const activeSubcategories = rawSubcategories;
+  const activeSubcategories = useMemo(
+    () => sortSubcategoriesAuto(rawSubcategories, subMetaMap),
+    [rawSubcategories, subMetaMap]
+  );
 
   // Fetch settings & cache locally
   useEffect(() => {
@@ -310,37 +357,84 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
                     navigate(`/products?subcategory=${encodeURIComponent(sub.id)}`);
                   }
                 };
-                const card = (sub, className) => (
-                  <button
-                    key={`${sub._category || selectedCategory || 'All'}::${sub.id}`}
-                    type="button"
-                    onClick={() => openSub(sub)}
-                    className={`flex flex-col items-center gap-1.5 sm:gap-2 transition-all active:scale-95 group min-w-0 ${className || ''}`}
-                  >
-                    <div className="w-full aspect-[3/4] rounded-[1.35rem] sm:rounded-[1.6rem] md:rounded-[1.85rem] overflow-hidden bg-zinc-900 shadow-sm ring-1 ring-black/[0.06] group-hover:ring-[#ce112d]/40 group-hover:shadow-md transition-all duration-300">
-                      {resolveSubcategoryImage(sub) ? (
-                        <img
-                          src={getOptimizedUrl(resolveSubcategoryImage(sub), mediaSizes.subcat)}
-                          alt={sub.name_en || ''}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          loading="lazy"
-                          decoding="async"
-                          width={280}
-                          height={360}
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
-                          <span className="text-2xl sm:text-3xl font-black text-white/90">
-                            {(sub.name_en || sub.name_bn || '?')[0]}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <span className="block text-[11px] sm:text-sm md:text-base font-bold text-zinc-700 text-center leading-snug w-full min-h-[2.4em] line-clamp-2 px-0.5">
-                      {formatTitleCase(language === 'bn' ? (sub.name_bn || sub.name_en) : (sub.name_en || sub.name_bn))}
-                    </span>
-                  </button>
-                );
+                const card = (sub, className) => {
+                  const subKey = `${sub._category || selectedCategory || 'All'}::${sub.id}`;
+                  const meta = getSubcategoryMeta(sub, subMetaMap);
+                  const latestProd = meta?.latest_product;
+                  const latestImg = latestProd?.image_url ? getOptimizedUrl(latestProd.image_url, mediaSizes.subcat) : '';
+                  const isHovered = hoveredSubKey === subKey && Boolean(latestImg);
+
+                  return (
+                    <button
+                      key={subKey}
+                      type="button"
+                      onClick={() => openSub(sub)}
+                      onMouseEnter={() => setHoveredSubKey(subKey)}
+                      onMouseLeave={() => setHoveredSubKey((prev) => (prev === subKey ? null : prev))}
+                      className={`flex flex-col items-center gap-1.5 sm:gap-2 transition-all active:scale-95 group min-w-0 ${className || ''}`}
+                    >
+                      <div className="relative w-full aspect-[3/4] rounded-[1.35rem] sm:rounded-[1.6rem] md:rounded-[1.85rem] overflow-hidden bg-zinc-900 shadow-sm ring-1 ring-black/[0.06] group-hover:ring-[#ce112d]/40 group-hover:shadow-md transition-all duration-300">
+                        {resolveSubcategoryImage(sub) ? (
+                          <img
+                            src={getOptimizedUrl(resolveSubcategoryImage(sub), mediaSizes.subcat)}
+                            alt={sub.name_en || ''}
+                            className={`w-full h-full object-cover transition-transform duration-500 ${isHovered ? 'scale-105 opacity-20' : 'group-hover:scale-105'}`}
+                            loading="lazy"
+                            decoding="async"
+                            width={280}
+                            height={360}
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-gradient-to-br from-zinc-800 via-zinc-900 to-black flex items-center justify-center">
+                            <span className="text-2xl sm:text-3xl font-black text-white/90">
+                              {(sub.name_en || sub.name_bn || '?')[0]}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Hover preview of the newest uploaded product in this subcategory */}
+                        <AnimatePresence>
+                          {isHovered && (
+                            <motion.div
+                              key={`preview-${latestProd.id}`}
+                              initial={{ opacity: 0, scale: 1.04 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 1.02 }}
+                              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                              className="absolute inset-0 bg-zinc-900"
+                            >
+                              <img
+                                src={latestImg}
+                                alt={latestProd.name || sub.name_en || ''}
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-2.5 pt-6 text-left">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="inline-block px-1.5 py-0.5 rounded bg-[#ce112d] text-white text-[9px] font-black uppercase tracking-wider">
+                                    {language === 'bn' ? 'নতুন' : 'New'}
+                                  </span>
+                                  {latestProd.price > 0 && (
+                                    <span className="text-[11px] font-black text-white">
+                                      ৳{Math.round(latestProd.price).toLocaleString('en-US')}
+                                    </span>
+                                  )}
+                                </div>
+                                {latestProd.name && (
+                                  <p className="mt-1 text-[10px] font-semibold text-white/95 truncate">
+                                    {latestProd.name}
+                                  </p>
+                                )}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                      <span className="block text-[11px] sm:text-sm md:text-base font-bold text-zinc-700 text-center leading-snug w-full min-h-[2.4em] line-clamp-2 px-0.5">
+                        {formatTitleCase(language === 'bn' ? (sub.name_bn || sub.name_en) : (sub.name_en || sub.name_bn))}
+                      </span>
+                    </button>
+                  );
+                };
 
                 const scrollByCards = (dir) => {
                   const el = subcatScrollRef.current;
@@ -350,40 +444,32 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
                 };
 
                 return (
-                  <>
-                    {/* Mobile / small tablet: 3-col grid */}
-                    <div className="grid grid-cols-3 gap-2 sm:gap-2.5 md:hidden">
-                      {activeSubcategories.map((sub) => card(sub))}
+                  <div className="relative group/subcats">
+                    <button
+                      type="button"
+                      aria-label={language === 'bn' ? 'আগের সাবক্যাটাগরি' : 'Previous subcategories'}
+                      onClick={() => scrollByCards(-1)}
+                      className="hidden md:flex absolute left-0 top-[38%] -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-zinc-200 shadow-md text-zinc-700 hover:text-[#ce112d] hover:border-[#ce112d]/40 items-center justify-center opacity-0 group-hover/subcats:opacity-100 transition-opacity"
+                    >
+                      <ChevronLeft size={20} strokeWidth={2.25} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={language === 'bn' ? 'পরের সাবক্যাটাগরি' : 'Next subcategories'}
+                      onClick={() => scrollByCards(1)}
+                      className="hidden md:flex absolute right-0 top-[38%] -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-zinc-200 shadow-md text-zinc-700 hover:text-[#ce112d] hover:border-[#ce112d]/40 items-center justify-center opacity-0 group-hover/subcats:opacity-100 transition-opacity"
+                    >
+                      <ChevronRight size={20} strokeWidth={2.25} />
+                    </button>
+                    <div
+                      ref={subcatScrollRef}
+                      className="flex gap-2.5 sm:gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory pb-1 px-1"
+                    >
+                      {activeSubcategories.map((sub) =>
+                        card(sub, 'w-[104px] sm:w-[128px] md:w-[148px] lg:w-[168px] xl:w-[180px] shrink-0 snap-start')
+                      )}
                     </div>
-
-                    {/* PC: one-row horizontal strip */}
-                    <div className="hidden md:block relative group/subcats">
-                      <button
-                        type="button"
-                        aria-label={language === 'bn' ? 'আগের সাবক্যাটাগরি' : 'Previous subcategories'}
-                        onClick={() => scrollByCards(-1)}
-                        className="absolute left-0 top-[38%] -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-zinc-200 shadow-md text-zinc-700 hover:text-[#ce112d] hover:border-[#ce112d]/40 flex items-center justify-center opacity-0 group-hover/subcats:opacity-100 transition-opacity"
-                      >
-                        <ChevronLeft size={20} strokeWidth={2.25} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={language === 'bn' ? 'পরের সাবক্যাটাগরি' : 'Next subcategories'}
-                        onClick={() => scrollByCards(1)}
-                        className="absolute right-0 top-[38%] -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/95 border border-zinc-200 shadow-md text-zinc-700 hover:text-[#ce112d] hover:border-[#ce112d]/40 flex items-center justify-center opacity-0 group-hover/subcats:opacity-100 transition-opacity"
-                      >
-                        <ChevronRight size={20} strokeWidth={2.25} />
-                      </button>
-                      <div
-                        ref={subcatScrollRef}
-                        className="flex gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory pb-1 px-1"
-                      >
-                        {activeSubcategories.map((sub) =>
-                          card(sub, 'w-[148px] lg:w-[168px] xl:w-[180px] shrink-0 snap-start')
-                        )}
-                      </div>
-                    </div>
-                  </>
+                  </div>
                 );
               })()}
             </section>

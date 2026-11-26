@@ -2732,7 +2732,7 @@ app.get('/products/subcategory-counts', async (c) => {
   }
 
   const conn = getDb(c.env);
-  let sql = `SELECT id, name, category, subcategory FROM products
+  let sql = `SELECT id, name, price, category, subcategory, images, image_url, created_at FROM products
              WHERE status = 'published' AND (is_deleted = 0 OR is_deleted IS NULL)`;
   const params = [];
   if (category && category !== 'All') {
@@ -2741,31 +2741,67 @@ app.get('/products/subcategory-counts', async (c) => {
     sql += ` AND category IN (${cats.map(() => '?').join(',')})`;
     params.push(...cats);
   }
+  sql += ' ORDER BY created_at DESC';
   const products = await conn.execute(sql, params);
-  
-  // Calculate counts per subcategory (matching DB subcategory OR name keywords)
+
+  const extractFirstImage = (p) => {
+    if (p.image_url && typeof p.image_url === 'string' && p.image_url.trim()) return p.image_url.trim();
+    if (Array.isArray(p.images) && p.images[0]) {
+      return typeof p.images[0] === 'string' ? p.images[0] : (p.images[0]?.url || '');
+    }
+    if (typeof p.images === 'string' && p.images.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(p.images);
+        if (Array.isArray(parsed) && parsed[0]) {
+          return typeof parsed[0] === 'string' ? parsed[0] : (parsed[0]?.url || '');
+        }
+      } catch (_) {}
+    }
+    return '';
+  };
+
+  // Calculate counts & latest uploaded product per subcategory (rows already ordered newest-first)
   const countsMap = {};
+  const latestMap = {};
+  const recordMatch = (key, p) => {
+    countsMap[key] = (countsMap[key] || 0) + 1;
+    if (!latestMap[key]) {
+      const img = extractFirstImage(p);
+      latestMap[key] = {
+        id: p.id,
+        name: p.name || '',
+        price: Number(p.price) || 0,
+        image_url: img,
+        created_at: p.created_at || null,
+      };
+    }
+  };
+
   products.forEach(p => {
     const subCol = p.subcategory ? p.subcategory.trim() : '';
     const nameLower = (p.name || '').toLowerCase();
 
     if (subCol) {
-      countsMap[subCol] = (countsMap[subCol] || 0) + 1;
+      recordMatch(subCol, p);
     }
 
     // Check keyword map matches
     for (const [subKey, keywords] of Object.entries(SUB_KEYWORDS_MAP)) {
       if (keywords.some(kw => nameLower.includes(kw))) {
-        // Map back to standard capitalized subcategory name
         const normKey = subKey.charAt(0).toUpperCase() + subKey.slice(1);
         if (!subCol || subCol.toLowerCase() !== subKey) {
-          countsMap[normKey] = (countsMap[normKey] || 0) + 1;
+          recordMatch(normKey, p);
         }
       }
     }
   });
 
-  const res = Object.entries(countsMap).map(([subcategory, count]) => ({ subcategory, count }));
+  const res = Object.entries(countsMap).map(([subcategory, count]) => ({
+    subcategory,
+    count,
+    latest_at: latestMap[subcategory]?.created_at || null,
+    latest_product: latestMap[subcategory] || null,
+  }));
   const responseData = { data: res };
   if (isNoCache) {
     c.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

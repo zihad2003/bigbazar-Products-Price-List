@@ -117,6 +117,76 @@ export function getAllSubcategories(dynamicData, maxItems = 8) {
 }
 
 /**
+ * Normalize a subcategory identifier/name for fuzzy matching between
+ * admin subcategory IDs (e.g. "Three-Piece") and product subcategory values.
+ */
+export function normalizeSubKey(val) {
+  return String(val || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0980-\u09ff]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Build a normalized lookup map from /api/products/subcategory-counts rows.
+ */
+export function buildSubMetaMap(rows) {
+  const map = {};
+  if (!Array.isArray(rows)) return map;
+  for (const item of rows) {
+    if (!item?.subcategory) continue;
+    const entry = {
+      count: item.count || 0,
+      latest_at: item.latest_at || item.latest_product?.created_at || null,
+      latest_product: item.latest_product || null,
+    };
+    map[item.subcategory] = entry;
+    const norm = normalizeSubKey(item.subcategory);
+    if (norm && !map[norm]) map[norm] = entry;
+  }
+  return map;
+}
+
+/**
+ * Resolve metadata ({ count, latest_at, latest_product }) for a subcategory object
+ * from a lookup map built from /api/products/subcategory-counts.
+ */
+export function getSubcategoryMeta(sub, metaMap) {
+  if (!sub || !metaMap) return null;
+  const candidates = [
+    sub.id,
+    sub.name_en,
+    sub.en,
+    normalizeSubKey(sub.id),
+    normalizeSubKey(sub.name_en),
+  ].filter(Boolean);
+  for (const key of candidates) {
+    if (metaMap[key]) return metaMap[key];
+  }
+  return null;
+}
+
+/**
+ * Automatically order subcategories by most recent product upload (`latest_at` desc),
+ * falling back to product count desc and then `sort_order` asc.
+ */
+export function sortSubcategoriesAuto(subs, metaMap) {
+  if (!Array.isArray(subs)) return [];
+  if (!metaMap || Object.keys(metaMap).length === 0) return subs;
+  return [...subs].sort((a, b) => {
+    const ma = getSubcategoryMeta(a, metaMap);
+    const mb = getSubcategoryMeta(b, metaMap);
+    const ta = ma?.latest_at ? new Date(ma.latest_at).getTime() : 0;
+    const tb = mb?.latest_at ? new Date(mb.latest_at).getTime() : 0;
+    if (tb !== ta) return tb - ta;
+    const ca = Number(ma?.count) || 0;
+    const cb = Number(mb?.count) || 0;
+    if (cb !== ca) return cb - ca;
+    return (a.sort_order || 0) - (b.sort_order || 0);
+  });
+}
+
+/**
  * Check if a subcategory ID is valid for a given category.
  */
 export function isValidSubcategory(categoryKey, subcategoryId, dynamicData) {
