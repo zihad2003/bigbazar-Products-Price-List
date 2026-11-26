@@ -1,10 +1,13 @@
+import { toBdWhatsAppNumber } from './phone';
+
 export const generateWhatsAppLink = (product, phone, checkoutData = null) => {
-  if (!phone) {
-    console.warn("Phone number missing for WhatsApp link");
+  const waPhone = toBdWhatsAppNumber(phone);
+  if (!waPhone) {
+    console.warn("Valid Bangladesh phone number missing for WhatsApp link");
     return "#";
   }
   const message = generateOrderMessage(product, checkoutData);
-  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
 };
 
 export const generateMessengerLink = (pageId) => {

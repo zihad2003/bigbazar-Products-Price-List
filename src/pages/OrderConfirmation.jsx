@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { CheckCircle2, ShoppingBag, MapPin, Phone, User, Receipt, ArrowRight, Copy, Check, Package, Share2, Clock, Truck, Gift } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { API_URL } from '../api/client';
-import { rememberGuestOrder } from '../utils/guestOrders';
+import { readGuestOrders, rememberGuestOrder } from '../utils/guestOrders';
 import { getOptimizedUrl, mediaSizes } from '../utils/media';
 import { productImageForColor } from '../utils/productImage';
 
@@ -122,30 +122,30 @@ function parseOrderLine(str) {
 }
 
 function mapDbOrder(dbOrder, productMap = {}) {
-    const addressParts = (dbOrder.customer_address || '').split(' | ');
-    const address = addressParts[0] || '';
-    const locationParts = addressParts[1] ? addressParts[1].split(', ') : [];
-    const district = locationParts[locationParts.length - 1] || '';
-    const upazila = locationParts.length > 1 ? locationParts[0] : '';
+                        const addressParts = (dbOrder.customer_address || '').split(' | ');
+                        const address = addressParts[0] || '';
+                        const locationParts = addressParts[1] ? addressParts[1].split(', ') : [];
+                        const district = locationParts[locationParts.length - 1] || '';
+                        const upazila = locationParts.length > 1 ? locationParts[0] : '';
 
     const parsedItems = (dbOrder.product_name || '').split(' + ').map(parseOrderLine);
-    if (parsedItems.length === 1) {
+                        if (parsedItems.length === 1) {
         parsedItems[0].price = (parseFloat(dbOrder.product_price) || 0) / (parsedItems[0].quantity || 1);
         if (!parsedItems[0].id && dbOrder.product_id) parsedItems[0].id = dbOrder.product_id;
         if (!parsedItems[0].selectedColor && dbOrder.color) parsedItems[0].selectedColor = dbOrder.color;
-    } else {
+                        } else {
         const qtySum = parsedItems.reduce((acc, i) => acc + i.quantity, 0) || 1;
         parsedItems.forEach((item) => {
             item.price = (parseFloat(dbOrder.product_price) || 0) / qtySum;
-        });
-    }
+                            });
+                        }
     parsedItems.forEach((item) => {
         const product = (item.id && productMap[item.id]) || productMap[dbOrder.product_id];
         const color = item.selectedColor || dbOrder.color || null;
         item.image = productImageForColor(product, color) || item.image || null;
     });
 
-    const rawLastDigits = dbOrder.last_four_digits || '';
+                        const rawLastDigits = dbOrder.last_four_digits || '';
     const ref = String(rawLastDigits).trim();
     const hasPaymentRef = Boolean(ref) && !/^cod$/i.test(ref);
     const isFullyPaid = dbOrder.payment_status === 'Fully Paid';
@@ -154,31 +154,31 @@ function mapDbOrder(dbOrder, productMap = {}) {
       isFullyPaid || Boolean(dbOrder.is_advance_paid) || dbOrder.payment_status === 'Advance Paid'
     );
     const paymentPendingVerify = hasPaymentRef && !isAdvancePaid && !isFullyPaid;
-    const subtotalVal = parseFloat(dbOrder.product_price) || 0;
-    const deliveryChargeVal = parseFloat(dbOrder.delivery_charge) || 0;
-    const totalVal = parseFloat(dbOrder.total_amount) || (subtotalVal + deliveryChargeVal);
-    const defaultAdv = dbOrder.is_exclusive_order ? 500 : (dbOrder.delivery_area === 'mirsarai' && deliveryChargeVal === 0 ? 100 : deliveryChargeVal);
-    let matchedAdvance = defaultAdv;
-    const advRegex = /Advance\s*৳?(\d+)/i.exec(rawLastDigits);
+                        const subtotalVal = parseFloat(dbOrder.product_price) || 0;
+                        const deliveryChargeVal = parseFloat(dbOrder.delivery_charge) || 0;
+                        const totalVal = parseFloat(dbOrder.total_amount) || (subtotalVal + deliveryChargeVal);
+                        const defaultAdv = dbOrder.is_exclusive_order ? 500 : (dbOrder.delivery_area === 'mirsarai' && deliveryChargeVal === 0 ? 100 : deliveryChargeVal);
+                        let matchedAdvance = defaultAdv;
+                        const advRegex = /Advance\s*৳?(\d+)/i.exec(rawLastDigits);
     if (advRegex) matchedAdvance = parseFloat(advRegex[1]) || defaultAdv;
-    const paidAmount = isFullyPaid ? totalVal : (isAdvancePaid ? matchedAdvance : 0);
+                        const paidAmount = isFullyPaid ? totalVal : (isAdvancePaid ? matchedAdvance : 0);
 
     return {
-        id: dbOrder.id,
-        items: parsedItems,
-        name: dbOrder.customer_name,
-        phone: dbOrder.customer_phone,
-        address,
-        upazila,
-        district,
-        subtotal: subtotalVal,
-        deliveryCharge: deliveryChargeVal,
-        finalTotal: totalVal,
+                            id: dbOrder.id,
+                            items: parsedItems,
+                            name: dbOrder.customer_name,
+                            phone: dbOrder.customer_phone,
+                            address,
+                            upazila,
+                            district,
+                            subtotal: subtotalVal,
+                            deliveryCharge: deliveryChargeVal,
+                            finalTotal: totalVal,
         status: normalizeStatus(dbOrder.status),
-        isAdvancePaid,
-        isFullyPaid,
+                            isAdvancePaid,
+                            isFullyPaid,
         paymentPendingVerify,
-        paidAmount,
+                            paidAmount,
         dueOnDelivery: Math.max(0, totalVal - paidAmount),
         lastFourDigits: rawLastDigits,
         trackCode: String(dbOrder.track_code || '').replace(/\D/g, '').slice(0, 6),
@@ -188,13 +188,38 @@ function mapDbOrder(dbOrder, productMap = {}) {
     };
 }
 
+function readOrderSnapshot(orderId) {
+    if (!orderId) return null;
+    try {
+        const raw = sessionStorage.getItem(`bb_order_snapshot_${orderId}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return orderFromCheckoutState(parsed);
+    } catch (_) {
+        return null;
+    }
+}
+
+function getKnownPhoneForOrder(orderId, orderObj) {
+    if (orderObj?.phone) return String(orderObj.phone).trim();
+    const guest = readGuestOrders().find((row) => row.id === orderId);
+    if (guest?.phone) return String(guest.phone).trim();
+    const snap = readOrderSnapshot(orderId);
+    return snap?.phone ? String(snap.phone).trim() : '';
+}
+
 export default function OrderConfirmation() {
     const { orderId } = useParams();
     const location = useLocation();
     const { t, language } = useLanguage();
-    const hasCheckoutState = Boolean(location.state?.orderDetails?.id);
-    const [order, setOrder] = useState(() => orderFromCheckoutState(location.state?.orderDetails));
-    const [loading, setLoading] = useState(!!orderId && !hasCheckoutState);
+    const initialOrder = orderFromCheckoutState(location.state?.orderDetails) || readOrderSnapshot(orderId);
+    const hasInitialOrder = Boolean(initialOrder?.id);
+    const [order, setOrder] = useState(() => initialOrder);
+    const orderPhoneRef = useRef(initialOrder?.phone || '');
+    useEffect(() => {
+        if (order?.phone) orderPhoneRef.current = order.phone;
+    }, [order?.phone]);
+    const [loading, setLoading] = useState(!!orderId && !hasInitialOrder);
     const [copied, setCopied] = useState(false);
     const [copiedCode, setCopiedCode] = useState(false);
     const [statusPulse, setStatusPulse] = useState(0);
@@ -203,14 +228,21 @@ export default function OrderConfirmation() {
         if (!orderId) return;
         if (!silent) setLoading(true);
         try {
+            const knownPhone = getKnownPhoneForOrder(orderId, { phone: orderPhoneRef.current });
+            const params = new URLSearchParams({ query: orderId });
+            if (knownPhone) params.set('phone', knownPhone);
+
             const res = await fetch(
-                `${apiBase()}/api/orders/track?query=${encodeURIComponent(orderId)}`,
+                `${apiBase()}/api/orders/track?${params.toString()}`,
                 { cache: 'no-store' }
             );
             const json = await res.json().catch(() => ({}));
             const rows = Array.isArray(json.data) ? json.data : [];
             const dbOrder = rows.find((r) => r.id === orderId) || rows[0] || null;
             if (!dbOrder) return;
+
+            // Detect slim status-only response (returned when phone wasn't verified)
+            const isFullRow = dbOrder.customer_name !== undefined || dbOrder.product_price !== undefined;
 
             const idHints = [];
             if (dbOrder.product_id) idHints.push(dbOrder.product_id);
@@ -219,15 +251,35 @@ export default function OrderConfirmation() {
                 if (m?.[1]) idHints.push(m[1].trim());
             });
             const productMap = await fetchProductMap(idHints);
-            const mapped = mapDbOrder(dbOrder, productMap);
 
+            if (!isFullRow) {
+                // Only merge status/trackCode onto existing order; never overwrite financial details with 0s
+                setOrder((prev) => {
+                    if (!prev) return null;
+                    return {
+                        ...prev,
+                        status: normalizeStatus(dbOrder.status),
+                        trackCode: prev.trackCode || String(dbOrder.track_code || '').replace(/\D/g, '').slice(0, 6),
+                    };
+                });
+                return;
+            }
+
+            const mapped = mapDbOrder(dbOrder, productMap);
             setOrder((prev) => {
                 if (!prev) return mapped;
                 const mergedItems = (mapped.items || []).map((item, idx) => ({
                     ...item,
                     image: item.image || prev.items?.[idx]?.image || null,
+                    price: item.price > 0 ? item.price : (prev.items?.[idx]?.price || 0),
                 }));
-                return { ...prev, ...mapped, items: mergedItems };
+                return {
+                    ...prev,
+                    ...mapped,
+                    subtotal: mapped.subtotal > 0 ? mapped.subtotal : prev.subtotal,
+                    finalTotal: mapped.finalTotal > 0 ? mapped.finalTotal : prev.finalTotal,
+                    items: mergedItems,
+                };
             });
         } catch (err) {
             console.error('Failed to fetch order confirmation details:', err);
@@ -238,12 +290,12 @@ export default function OrderConfirmation() {
 
     useEffect(() => {
         if (!orderId) return undefined;
-        if (!hasCheckoutState) loadOrder(false);
+        if (!hasInitialOrder) loadOrder(false);
         else setLoading(false);
 
         const poll = setInterval(() => loadOrder(true), 20000);
         return () => clearInterval(poll);
-    }, [orderId, hasCheckoutState, loadOrder]);
+    }, [orderId, hasInitialOrder, loadOrder]);
 
     useEffect(() => {
         const tick = setInterval(() => setStatusPulse((n) => n + 1), 1600);
@@ -370,7 +422,7 @@ export default function OrderConfirmation() {
                             <button
                                 type="button"
                                 onClick={handleCopyCode}
-                                className="h-10 px-4 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-sm font-semibold text-zinc-800 inline-flex items-center gap-2"
+                                className="h-10 px-4 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-sm font-semibold text-zinc-800 inline-flex items-center gap-2 motion-safe:transition-all motion-safe:active:scale-95"
                             >
                                 {copiedCode ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                                 {copiedCode ? (language === 'bn' ? 'কপি হয়েছে' : 'Copied') : (language === 'bn' ? 'কপি' : 'Copy')}
@@ -378,7 +430,7 @@ export default function OrderConfirmation() {
                             <button
                                 type="button"
                                 onClick={handleShareCode}
-                                className="h-10 px-4 rounded-xl bg-[#ce112d] hover:bg-[#b00e26] text-white text-sm font-semibold inline-flex items-center gap-2"
+                                className="h-10 px-4 rounded-xl bg-[#ce112d] hover:bg-[#b00e26] text-white text-sm font-semibold inline-flex items-center gap-2 motion-safe:transition-all motion-safe:active:scale-95"
                             >
                                 <Share2 size={15} />
                                 {language === 'bn' ? 'শেয়ার' : 'Share'}
@@ -402,10 +454,10 @@ export default function OrderConfirmation() {
                                 {language === 'bn' ? 'অর্ডার নম্বর' : 'Order number'}
                             </p>
                             <p className="mt-1 text-base font-bold text-zinc-900 tracking-wide">{shortId}</p>
-                        </div>
-                        <button
+                    </div>
+                    <button
                             type="button"
-                            onClick={handleCopyId}
+                        onClick={handleCopyId}
                             className="h-10 px-3 rounded-xl border border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-700 inline-flex items-center gap-1.5"
                         >
                             {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
@@ -498,8 +550,8 @@ export default function OrderConfirmation() {
                         <p className="text-sm font-semibold text-zinc-800">
                             {language === 'bn' ? 'পণ্য' : 'Items'}
                         </p>
-                        <div className="space-y-2.5">
-                            {order.items.map((item, idx) => (
+                    <div className="space-y-2.5">
+                        {order.items.map((item, idx) => (
                                 <div key={idx} className="flex items-start justify-between gap-3">
                                     <div className="flex items-start gap-2.5 min-w-0">
                                         <div className="w-14 h-16 rounded-lg overflow-hidden border border-zinc-200 bg-zinc-100 shrink-0">
@@ -520,31 +572,31 @@ export default function OrderConfirmation() {
                                         <div className="min-w-0 space-y-1">
                                             <p className="text-sm font-semibold text-zinc-900 leading-snug">
                                                 <span className="text-zinc-500 font-medium mr-1">{item.quantity}x</span>
-                                                {item.name}
+                                            {item.name}
                                             </p>
-                                            {(item.selectedSize || item.selectedColor) && (
+                                    {(item.selectedSize || item.selectedColor) && (
                                                 <div className="flex flex-wrap gap-1.5">
-                                                    {item.selectedSize && (
+                                            {item.selectedSize && (
                                                         <span className="text-xs text-zinc-600 bg-zinc-50 border border-zinc-200 px-2 py-0.5 rounded-md">
-                                                            {language === 'bn' ? 'সাইজ' : 'Size'}: {item.selectedSize}
-                                                        </span>
-                                                    )}
-                                                    {item.selectedColor && (
+                                                    {language === 'bn' ? 'সাইজ' : 'Size'}: {item.selectedSize}
+                                                </span>
+                                            )}
+                                            {item.selectedColor && (
                                                         <span className="text-xs text-zinc-600 bg-zinc-50 border border-zinc-200 px-2 py-0.5 rounded-md">
-                                                            {language === 'bn' ? 'রঙ' : 'Color'}: {item.selectedColor}
-                                                        </span>
-                                                    )}
-                                                </div>
+                                                    {language === 'bn' ? 'রঙ' : 'Color'}: {item.selectedColor}
+                                                </span>
                                             )}
                                         </div>
+                                    )}
+                                </div>
                                     </div>
                                     <span className="text-sm font-bold text-zinc-900 whitespace-nowrap">
-                                        ৳{(parseFloat(item.price || 0) * item.quantity).toLocaleString()}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
+                                    ৳{(parseFloat(item.price || 0) * item.quantity).toLocaleString()}
+                                </span>
+                            </div>
+                        ))}
                     </div>
+                </div>
 
                     {/* Contact + Delivery */}
                     <div className="space-y-2.5 pt-1 border-t border-zinc-100">
@@ -552,7 +604,7 @@ export default function OrderConfirmation() {
                             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ce112d] bg-[#ce112d]/5 border border-[#ce112d]/15 rounded-full px-2.5 py-1">
                                 <Gift size={12} />
                                 {language === 'bn' ? 'গিফট অর্ডার' : 'Gift order'}
-                            </div>
+                    </div>
                         )}
                         <p className="text-sm font-semibold text-zinc-800">
                             {order.isGift
@@ -560,11 +612,11 @@ export default function OrderConfirmation() {
                                 : (language === 'bn' ? 'ডেলিভারি ঠিকানা' : 'Delivery address')}
                         </p>
                         <div className="rounded-xl bg-zinc-50 border border-zinc-100 px-3.5 py-3 space-y-2 text-sm text-zinc-700">
-                            <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2.5">
                                 <User size={15} className="text-zinc-400 shrink-0" />
-                                <span className="font-semibold text-zinc-900">{order.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2.5">
+                            <span className="font-semibold text-zinc-900">{order.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2.5">
                                 <Phone size={15} className="text-zinc-400 shrink-0" />
                                 <span>{order.phone}</span>
                             </div>
@@ -590,14 +642,14 @@ export default function OrderConfirmation() {
                                     <div className="flex items-center gap-2.5">
                                         <Phone size={15} className="text-zinc-400 shrink-0" />
                                         <span>{order.recipientPhone || '—'}</span>
-                                    </div>
-                                    <div className="flex items-start gap-2.5">
+                        </div>
+                        <div className="flex items-start gap-2.5">
                                         <MapPin size={15} className="text-zinc-400 shrink-0 mt-0.5" />
                                         <span className="leading-snug text-zinc-600">
                                             {order.address}{order.district ? ` · ${order.upazila ? `${order.upazila}, ` : ''}${order.district}` : ''}
-                                        </span>
-                                    </div>
-                                </div>
+                            </span>
+                        </div>
+                    </div>
                             </>
                         )}
                     </div>
@@ -616,31 +668,31 @@ export default function OrderConfirmation() {
                         {order.paymentPendingVerify && (
                             <div className="flex justify-between items-center text-blue-700 bg-blue-50 border border-blue-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                 <span>{language === 'bn' ? 'পেমেন্ট চেক করা হচ্ছে' : 'Payment is being checked'}</span>
-                            </div>
-                        )}
+                        </div>
+                    )}
 
-                        {order.isAdvancePaid && !order.isFullyPaid && (
+                    {order.isAdvancePaid && !order.isFullyPaid && (
                             <div className="flex justify-between items-center text-orange-700 bg-orange-50 border border-orange-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                 <span>{language === 'bn' ? 'অগ্রিম পরিশোধিত' : 'Advance paid'}</span>
                                 <span>-৳{order.paidAmount}</span>
-                            </div>
-                        )}
+                        </div>
+                    )}
 
-                        {order.isFullyPaid && (
+                    {order.isFullyPaid && (
                             <div className="flex justify-between items-center text-green-700 bg-green-50 border border-green-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                 <span>{language === 'bn' ? 'সম্পূর্ণ পরিশোধিত' : 'Fully paid'}</span>
                                 <span>-৳{order.paidAmount}</span>
-                            </div>
-                        )}
+                        </div>
+                    )}
 
                         <div className="flex justify-between items-end border-t border-zinc-200 pt-3 mt-1">
-                            <div>
+                        <div>
                                 <p className="text-sm font-bold text-zinc-900">
-                                    {order.isAdvancePaid || order.isFullyPaid
+                                {order.isAdvancePaid || order.isFullyPaid
                                         ? (language === 'bn' ? 'হাতে পেয়ে দিবেন' : 'Pay on delivery')
                                         : (language === 'bn' ? 'মোট' : 'Total due')}
                                 </p>
-                                {order.isAdvancePaid && !order.isFullyPaid && (
+                            {order.isAdvancePaid && !order.isFullyPaid && (
                                     <p className="text-xs text-zinc-400 mt-0.5">
                                         {language === 'bn' ? 'বাকি টাকা ডেলিভারির সময়' : 'Remaining amount on delivery'}
                                     </p>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowLeft, Truck, MapPin, CreditCard, AlertCircle, ShoppingBag, User, Phone, Home, Copy, Check, Package, Gift, Mail } from 'lucide-react';
 import { bigBazarApi, API_URL, getCustomerToken } from '../api/client';
 import { allDistricts, formatLocation, getDeliveryInfo, localityName, matchLocality, placeLabel } from '../data/bdLocations';
@@ -12,6 +13,8 @@ import { trackInitiateCheckout, trackPurchase } from '../utils/analytics';
 import { reportCheckout, reportShopperOrder, flushShopperActivity, rotateShopperId } from '../utils/shopperActivity';
 import { getOptimizedUrl } from '../utils/media';
 import { PRESET_SWATCHES, COLOR_MAP } from '../utils/colorNames';
+import { isValidBdPhone, normalizeBdPhone } from '../utils/phone';
+import { rememberGuestOrder } from '../utils/guestOrders';
 
 const getItemImage = (item) => {
     if (item.selectedColor && Array.isArray(item.available_colors)) {
@@ -290,10 +293,7 @@ export default function Checkout() {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const validateBDNumber = (number) => {
-        const cleanNumber = number.replace(/[+]/g, '');
-        return /^(?:88)?01[3-9]\d{8}$/.test(cleanNumber);
-    };
+    const validateBDNumber = (number) => isValidBdPhone(number);
 
     const handleConfirmOrder = async () => {
         if (items.length === 0) {
@@ -372,6 +372,14 @@ export default function Checkout() {
 
         const locationStr = formatLocation(formData.district, formData.upazila);
 
+        const normalizedPhone = normalizeBdPhone(formData.phone) || formData.phone.trim();
+        const normalizedRecipientPhone = formData.isGift
+            ? (normalizeBdPhone(formData.recipientPhone) || String(formData.recipientPhone || '').trim())
+            : null;
+        const normalizedSenderPhone = formData.senderNumber
+            ? (normalizeBdPhone(formData.senderNumber) || String(formData.senderNumber).trim())
+            : '';
+
         try {
             const isSingleItem = items.length === 1;
             const combinedName = items.map(item => {
@@ -405,16 +413,16 @@ export default function Checkout() {
                     product_name: combinedName.substring(0, 1000),
                     product_price: subtotal,
                     customer_name: formData.name,
-                    customer_phone: formData.phone,
+                    customer_phone: normalizedPhone,
                     customer_email: String(formData.email || user?.email || '').trim() || null,
                     customer_address: `${formData.address} | ${locationStr}`,
                     delivery_area: deliveryInfo.area,
                     delivery_charge: deliveryCharge,
                     total_amount: finalTotal,
-                    last_four_digits: formData.senderNumber
+                    last_four_digits: normalizedSenderPhone
                         ? (formData.paymentMethod === 'bkash'
-                            ? `bKash: ${formData.senderNumber}`
-                            : `COD: ${formData.senderNumber}`)
+                            ? `bKash: ${normalizedSenderPhone}`
+                            : `COD: ${normalizedSenderPhone}`)
                         : (formData.paymentMethod === 'cod' ? 'COD' : ''),
                     status: 'Pending',
                     size: combinedSizes.substring(0, 250) || null,
@@ -426,7 +434,7 @@ export default function Checkout() {
                     customer_note: String(formData.note || '').trim().slice(0, 500) || null,
                     is_gift: formData.isGift ? 1 : 0,
                     recipient_name: formData.isGift ? String(formData.recipientName || '').trim() : null,
-                    recipient_phone: formData.isGift ? String(formData.recipientPhone || '').trim() : null,
+                    recipient_phone: normalizedRecipientPhone,
                     items: items.map(item => ({
                         id: item.id,
                         quantity: item.quantity,
@@ -440,10 +448,35 @@ export default function Checkout() {
             const newOrderId = insertedData?.order_id || insertedData?.id || (Array.isArray(insertedData) ? (insertedData[0]?.order_id || insertedData[0]?.id) : null) || `ORD-${Date.now().toString().slice(-6)}`;
             const trackCode = insertedData?.track_code || (Array.isArray(insertedData) ? insertedData[0]?.track_code : '') || '';
 
+            const orderSnapshot = {
+                ...formData,
+                phone: normalizedPhone,
+                recipientPhone: normalizedRecipientPhone || '',
+                senderNumber: normalizedSenderPhone,
+                id: newOrderId,
+                trackCode,
+                items,
+                subtotal,
+                deliveryCharge,
+                finalTotal,
+            };
+
+            try {
+                sessionStorage.setItem(`bb_order_snapshot_${newOrderId}`, JSON.stringify(orderSnapshot));
+            } catch (_) {}
+
+            rememberGuestOrder({
+                id: newOrderId,
+                phone: normalizedPhone,
+                code: trackCode,
+                name: items[0]?.name || '',
+                total: finalTotal,
+            });
+
             // Bug fix: reportShopperOrder BEFORE clearCart so the order_id flush
             // is not cancelled/delayed by the cart-empty reportCart() debounce.
             reportShopperOrder(newOrderId, {
-                phone: formData.phone,
+                phone: normalizedPhone,
                 name: formData.name,
                 checkout_source: productIdQuery ? 'buy_now' : 'cart',
                 checkout_items: items,
@@ -460,10 +493,10 @@ export default function Checkout() {
                 clearCart();
             }
             trackPurchase(newOrderId, items, finalTotal);
-            if (isLoggedIn && formData.phone && !user?.phone) {
-                updatePhone(formData.phone).catch(() => {});
+            if (isLoggedIn && normalizedPhone && !user?.phone) {
+                updatePhone(normalizedPhone).catch(() => {});
             }
-            navigate(`/order-confirmation/${newOrderId}`, { state: { orderDetails: { ...formData, id: newOrderId, trackCode, items, subtotal, deliveryCharge, finalTotal } } });
+            navigate(`/order-confirmation/${newOrderId}`, { state: { orderDetails: orderSnapshot } });
         } catch (err) {
             const errorMsg = err?.message || (language === 'bn' ? "অর্ডার সাবমিট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।" : "Order submission failed. Please try again.");
             setFieldError('');
@@ -834,8 +867,15 @@ export default function Checkout() {
                     </div>
 
                     {/* Submit order */}
-                    <button onClick={handleConfirmOrder} disabled={isSubmitting || items.length === 0}
-                        className="w-full flex items-center justify-center gap-3 py-5 bg-[#ce112d] text-white rounded-3xl font-black uppercase tracking-widest text-sm hover:scale-[1.02] shadow-[0_15px_45px_rgba(206,17,45,0.3)] transition-all active:scale-95 disabled:opacity-50 disabled:scale-100">
+                    <motion.button
+                        type="button"
+                        onClick={handleConfirmOrder}
+                        disabled={isSubmitting || items.length === 0}
+                        whileHover={!(isSubmitting || items.length === 0) ? { y: -1 } : undefined}
+                        whileTap={!(isSubmitting || items.length === 0) ? { scale: 0.98 } : undefined}
+                        transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                        className="w-full flex items-center justify-center gap-3 py-5 bg-[#ce112d] hover:bg-[#b00e26] text-white rounded-3xl font-black uppercase tracking-widest text-sm shadow-[0_15px_45px_rgba(206,17,45,0.3)] hover:shadow-[0_18px_50px_rgba(206,17,45,0.38)] transition-colors duration-200 disabled:opacity-50"
+                    >
                         {isSubmitting ? (
                             <div className="flex items-center gap-3">
                                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -844,7 +884,7 @@ export default function Checkout() {
                         ) : (
                             <>{t('confirm_order')} <ShoppingBag size={20} /></>
                         )}
-                    </button>
+                    </motion.button>
                 </div>
             </div>
         </div>

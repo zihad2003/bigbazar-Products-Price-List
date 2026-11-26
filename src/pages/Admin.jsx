@@ -1061,7 +1061,7 @@ export default function Admin() {
     setForm(prev => {
       const url = prev.video_url || '';
       const next = {
-        ...prev,
+          ...prev,
         description: descriptionWithVideoNote(prev.description, !!String(url).trim()),
       };
       if (url.includes('instagram.com') || url.includes('instagr.am')) {
@@ -1193,7 +1193,7 @@ export default function Admin() {
             message: "Failed to sync update to database: " + error.message,
             type: "error"
           });
-          fetchProducts();
+        fetchProducts();
         }
       });
     } else {
@@ -1488,16 +1488,16 @@ export default function Admin() {
 
       if (uploadedUrls.length > 0) {
         if (target === 'product') {
-        setForm(prev => {
-          const cleanOther = (prev.images || []).filter(img => !img.includes('Big Bazar Video') && !img.includes('placeholder'));
+          setForm(prev => {
+            const cleanOther = (prev.images || []).filter(img => !img.includes('Big Bazar Video') && !img.includes('placeholder'));
           const images = [...uploadedUrls, ...cleanOther.filter(img => !uploadedUrls.includes(img))];
-          return {
-            ...prev,
-            image_url: prev.image_url || uploadedUrls[0],
+            return {
+              ...prev,
+              image_url: prev.image_url || uploadedUrls[0],
             images,
             available_colors: prev._photoColors ? syncPhotoColorRows(images, prev.available_colors) : prev.available_colors,
-          };
-        });
+            };
+          });
           setPreviewImage(uploadedUrls[0]);
           const assistUrls = [
             ...uploadedUrls,
@@ -1959,7 +1959,7 @@ export default function Admin() {
                 clearCustomerToken();
                 setSession(null);
               } else {
-                setSession(data.session);
+              setSession(data.session);
               }
             } else {
               setAlertModal({
@@ -2057,12 +2057,12 @@ export default function Admin() {
           >
             {adminTheme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        <button
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className={`p-2 rounded-xl transition-all ${adminTheme === 'light' ? 'hover:bg-slate-100' : 'hover:bg-zinc-900'}`}
-          >
-            {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+        >
+          {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
         </div>
       </div>
 
@@ -2175,8 +2175,14 @@ export default function Admin() {
 
           <button
             onClick={() => {
-              bigBazarApi.auth.signOut();
               setIsMobileMenuOpen(false);
+              setConfirmation({
+                isOpen: true,
+                title: 'Logout',
+                message: 'Are you sure you want to log out?',
+                confirmText: 'Logout',
+                onConfirm: () => bigBazarApi.auth.signOut(),
+              });
             }}
             className={`w-full flex items-center gap-3 p-4 transition-all rounded-2xl text-xs font-semibold ${
               adminTheme === 'light'
@@ -2470,7 +2476,7 @@ export default function Admin() {
               </div>
               <button type="button" onClick={fetchSiteSettings} className="w-9 h-9 inline-flex items-center justify-center bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 text-zinc-400">
                 <RotateCcw size={14} />
-              </button>
+                </button>
             </div>
 
             <section className="lg:col-span-2 order-2 rounded-xl border border-white/10 bg-[#111113] p-4 md:p-5 space-y-4">
@@ -2498,13 +2504,13 @@ export default function Admin() {
                         <div className="flex items-center gap-1 text-[11px] font-medium text-zinc-300">
                           {item.icon}
                           <span>{item.title}</span>
-                        </div>
+                </div>
                         <p className="mt-1 text-xs font-medium text-white leading-tight">{item.size}</p>
                         <p className="text-[11px] text-zinc-500">{item.note}</p>
-                      </div>
+                    </div>
                     ))}
                   </div>
-                </div>
+                    </div>
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-zinc-500">On-site frame</p>
                   <div className="grid grid-cols-3 gap-2">
@@ -2512,21 +2518,21 @@ export default function Admin() {
                       { id: 'auto', label: 'Editorial', desc: '5:4 to 2.4:1' },
                       { id: 'slim', label: 'Slim', desc: '16:9 / 16:5' },
                       { id: 'fullscreen', label: 'Tall', desc: '3:4 and 16:9' },
-                    ].map(m => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setSiteSettings({ ...siteSettings, slider_aspect: m.id })}
+                  ].map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setSiteSettings({ ...siteSettings, slider_aspect: m.id })}
                         className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                          (siteSettings.slider_aspect || 'auto') === m.id
+                        (siteSettings.slider_aspect || 'auto') === m.id
                             ? 'bg-[#ce112d] border-[#ce112d] text-white'
                             : 'bg-black/30 text-zinc-300 hover:text-white border-white/10'
-                        }`}
-                      >
+                      }`}
+                    >
                         <span className="block text-[11px] font-semibold leading-tight">{m.label}</span>
                         <span className={`block text-[11px] mt-1 leading-tight ${(siteSettings.slider_aspect || 'auto') === m.id ? 'text-white/80' : 'text-zinc-500'}`}>{m.desc}</span>
-                      </button>
-                    ))}
+                    </button>
+                  ))}
                   </div>
                 </div>
               </div>
@@ -2566,14 +2572,14 @@ export default function Admin() {
                         >
                           <ArrowDown size={13} />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setSiteSettings({ ...siteSettings, main_slides: siteSettings.main_slides.filter((_, idx) => idx !== i) })}
+                      <button
+                        type="button"
+                        onClick={() => setSiteSettings({ ...siteSettings, main_slides: siteSettings.main_slides.filter((_, idx) => idx !== i) })}
                           className="w-7 h-7 inline-flex items-center justify-center bg-black/75 text-white rounded-md hover:bg-[#ce112d] transition-colors"
                           title="Delete slide"
-                        >
+                      >
                           <Trash2 size={13} />
-                        </button>
+                      </button>
                       </div>
                       <div className="absolute top-2 left-2">
                         <span className="h-7 px-2 inline-flex items-center bg-black/75 rounded-md text-[11px] font-medium text-white">
@@ -2585,9 +2591,9 @@ export default function Admin() {
                     <div className="p-3 space-y-2.5">
                       <div className="flex items-center gap-2.5">
                         <div className="flex items-center gap-1.5 text-zinc-400 text-xs shrink-0 w-[88px]">
-                          <Smartphone size={13} className="text-[#ce112d]" />
+                            <Smartphone size={13} className="text-[#ce112d]" />
                           <span>Mobile</span>
-                        </div>
+                          </div>
                         {slide.mobile_image ? (
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <div className="w-14 aspect-[5/4] rounded-md overflow-hidden border border-white/10 bg-black shrink-0">
@@ -2610,7 +2616,7 @@ export default function Admin() {
                             >
                               Remove
                             </button>
-                          </div>
+                        </div>
                         ) : (
                           <label className="flex-1 flex items-center justify-center gap-2 h-9 rounded-lg border border-dashed border-white/15 hover:border-[#ce112d]/40 bg-black/20 cursor-pointer text-zinc-400 hover:text-white">
                             <Plus size={13} className="text-[#ce112d]" />
@@ -2663,14 +2669,14 @@ export default function Admin() {
                     ? 'border-[#ce112d]/50 bg-[#ce112d]/5 cursor-not-allowed'
                     : 'border-white/15 cursor-pointer bg-black/20 hover:border-[#ce112d]/40 hover:text-white'
                   }`}>
-                  {loading && uploadStatus !== 'idle'
+                    {loading && uploadStatus !== 'idle'
                     ? <div className="w-4 h-4 border-2 border-[#ce112d]/30 border-t-[#ce112d] rounded-full animate-spin" />
                     : <Plus size={16} className="text-[#ce112d]" />}
                   <span className="text-xs font-semibold">
                     {loading && uploadStatus !== 'idle'
                       ? (uploadStatus === 'compressing' ? 'Compressing...' : `Uploading ${uploadProgress.current}/${uploadProgress.total}`)
                       : 'Add a desktop slide · 2400×1350 or 1920×800'}
-                  </span>
+                        </span>
                   <input type="file" className="hidden" accept="image/*" multiple disabled={loading} onChange={e => handleFileUpload(e, 'slider')} />
                 </label>
               </div>
@@ -2705,7 +2711,7 @@ export default function Admin() {
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-lg bg-zinc-800 text-[#ce112d] flex items-center justify-center shrink-0">
                       <Mail size={16} />
-                    </div>
+              </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-white">Order email alert</h3>
                       <p className="text-xs text-zinc-500 mt-0.5">
@@ -2855,7 +2861,7 @@ export default function Admin() {
                     className="w-full bg-black/40 border border-white/10 h-10 px-3 rounded-lg text-sm text-zinc-300 placeholder:text-zinc-600 outline-none focus:border-white/20"
                   />
                 </div>
-                </div>
+              </div>
 
               <div className="flex justify-end pt-3 border-t border-white/10">
                 <button
@@ -2881,7 +2887,7 @@ export default function Admin() {
                   <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-white">Offer popup</h3>
                     <p className="text-xs text-zinc-500 mt-0.5">Opens 3 seconds after a visit</p>
-                  </div>
+            </div>
                   <button
                     type="button"
                     onClick={() => setSiteSettings(prev => ({
@@ -2958,7 +2964,7 @@ export default function Admin() {
                   <div className="flex items-center gap-3 min-w-0">
                     <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${siteSettings.ticker_announcement?.enabled ? 'bg-[#ce112d] text-white' : 'bg-zinc-800 text-zinc-500'}`}>
                       <Sparkles size={16} />
-                    </div>
+              </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-white">Ticker</h3>
                       <p className="text-xs text-zinc-500 mt-0.5">A short moving line, such as free delivery</p>
@@ -3089,9 +3095,9 @@ export default function Admin() {
                           {s.label}
                         </button>
                       ))}
-                    </div>
                   </div>
                 </div>
+              </div>
 
               <div className="flex justify-end pt-3 border-t border-white/10">
                 <button
@@ -3121,19 +3127,19 @@ export default function Admin() {
                   <div className="min-w-0">
                     <h3 className="text-sm font-semibold text-white">Home banner</h3>
                     <p className="text-xs text-zinc-500 mt-0.5">Sits under the hero. A click opens the link.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSiteSettings(prev => ({
-                      ...prev,
-                      wedding_banner: { ...prev.wedding_banner, enabled: !prev.wedding_banner?.enabled }
-                    }))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSiteSettings(prev => ({
+                    ...prev,
+                    wedding_banner: { ...prev.wedding_banner, enabled: !prev.wedding_banner?.enabled }
+                  }))}
                     className={`shrink-0 w-11 h-6 rounded-full p-0.5 transition-colors ${siteSettings.wedding_banner?.enabled ? 'bg-[#ce112d]' : 'bg-zinc-700'}`}
                     aria-label={siteSettings.wedding_banner?.enabled ? 'Turn banner off' : 'Turn banner on'}
                   >
                     <div className={`w-5 h-5 bg-white rounded-full transition-transform ${siteSettings.wedding_banner?.enabled ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </button>
-                </div>
+                </button>
+              </div>
                 <div className="space-y-2">
                   <label className="text-xs font-medium text-zinc-500 block">Image</label>
                   {siteSettings.wedding_banner?.image_url ? (
@@ -3201,16 +3207,16 @@ export default function Admin() {
 
 
                 <div className="mt-auto grid grid-cols-1 gap-3">
-                  <div className="space-y-1.5">
+                <div className="space-y-1.5">
                     <label className="text-[11px] font-medium text-zinc-400 block">Destination link</label>
-                    <input
-                      type="text"
+                  <input
+                    type="text"
                       value={siteSettings.wedding_banner?.link || ''}
                       onChange={e => setSiteSettings(prev => ({ ...prev, wedding_banner: { ...prev.wedding_banner, link: e.target.value } }))}
                       className="w-full bg-black/40 border border-white/10 focus:border-[#ce112d]/40 text-white text-sm px-3 h-10 rounded-lg outline-none"
                       placeholder="/products or https://..."
-                    />
-                  </div>
+                  />
+                </div>
 
                 {/* Save Button */}
                 <button
@@ -3228,7 +3234,7 @@ export default function Admin() {
                   {loading ? <RotateCcw size={15} className="animate-spin" /> : <Save size={15} />}
                   <span>{loading ? 'Saving...' : 'Save banner'}</span>
                 </button>
-                </div>
+              </div>
             </section>
 
             <section className="lg:col-span-2 order-7 rounded-xl border border-white/10 bg-[#111113] p-4 md:p-5 space-y-4">
@@ -3278,18 +3284,18 @@ export default function Admin() {
         ) : activeTab === 'add' ? (
           <form onSubmit={handleProductSubmit} className="max-w-6xl mx-auto pb-28 space-y-5">
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-white/10">
-              <div>
+                <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">Catalog</p>
                 <h2 className="text-xl font-semibold tracking-tight text-white">
                   {editingProduct ? 'Edit product' : 'New product'}
-                </h2>
+                  </h2>
                 <p className="text-sm text-zinc-500 mt-1.5 max-w-xl">
                   Name, price, photo, then sizes and colors. Instagram URL is optional for video only.
                 </p>
-              </div>
+                </div>
               <button type="button" onClick={cancelEdit} className="shrink-0 p-2.5 rounded-lg text-zinc-500 hover:text-white hover:bg-white/5 transition-colors" title="Close">
                 <X size={20} />
-              </button>
+                </button>
             </div>
 
             {formAlert && (
@@ -3302,7 +3308,7 @@ export default function Admin() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{formAlert.title}</p>
                   <p className="text-xs text-zinc-400 mt-0.5">{formAlert.message}</p>
-                </div>
+                  </div>
                 <button type="button" onClick={() => setFormAlert(null)} className="p-1 text-zinc-500 hover:text-white">
                   <X size={16} />
                 </button>
@@ -3321,20 +3327,20 @@ export default function Admin() {
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <label className="text-xs font-medium text-zinc-400">Product name</label>
                       <div className="flex items-center gap-2">
-                        {form.subcategory && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const subName = form.subcategory.split('/')[0].trim();
-                              if (!form.name.toLowerCase().includes(subName.toLowerCase())) {
-                                setForm(prev => ({ ...prev, name: `${subName} ${prev.name}`.trim() }));
-                              }
-                            }}
+                          {form.subcategory && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const subName = form.subcategory.split('/')[0].trim();
+                                if (!form.name.toLowerCase().includes(subName.toLowerCase())) {
+                                  setForm(prev => ({ ...prev, name: `${subName} ${prev.name}`.trim() }));
+                                }
+                              }}
                             className="text-[11px] font-medium text-[#ce112d] hover:underline"
-                          >
+                            >
                             Prefix "{form.subcategory.split('/')[0]}"
-                          </button>
-                        )}
+                            </button>
+                          )}
                         <button
                           type="button"
                           disabled={!!copyBusy}
@@ -3346,17 +3352,17 @@ export default function Admin() {
                           {copyBusy === 'name' ? 'Suggesting…' : 'AI names'}
                         </button>
                       </div>
-                    </div>
-                    <input
-                      value={form.name}
+                        </div>
+                        <input
+                          value={form.name}
                       maxLength={255}
                       placeholder="e.g. Premium Mirror Work Panjabi"
                       className="w-full h-11 px-3.5 rounded-lg bg-black/50 border border-white/10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#ce112d]/60"
-                      onChange={e => setForm({ ...form, name: e.target.value })}
-                    />
+                          onChange={e => setForm({ ...form, name: e.target.value })}
+                        />
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[10px] text-zinc-600">{(form.name || '').length}/255</p>
-                    </div>
+                      </div>
                     {nameSuggestions.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {nameSuggestions.map((n) => (
@@ -3373,9 +3379,9 @@ export default function Admin() {
                             {n}
                           </button>
                         ))}
-                      </div>
+                          </div>
                     )}
-                  </div>
+                        </div>
 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="space-y-1.5">
@@ -3383,59 +3389,59 @@ export default function Admin() {
                       <input type="number" value={form.original_price || ''} placeholder="1850"
                         className="w-full h-11 px-3 rounded-lg bg-black/50 border border-white/10 text-sm text-zinc-300 placeholder:text-zinc-600 outline-none focus:border-white/25"
                         onChange={e => setForm({ ...form, original_price: e.target.value })} />
-                    </div>
+                          </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-[#ce112d]">Sale *</label>
                       <input type="number" required value={form.price || ''} placeholder="1450"
                         className="w-full h-11 px-3 rounded-lg bg-black/50 border border-[#ce112d]/40 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#ce112d]"
                         onChange={e => setForm({ ...form, price: e.target.value })} />
-                    </div>
+                        </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-zinc-400">Stock</label>
                       <input type="number" value={form.stock_count !== undefined && form.stock_count !== null ? form.stock_count : ''} placeholder="50"
                         className="w-full h-11 px-3 rounded-lg bg-black/50 border border-white/10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-emerald-500/50"
                         onChange={e => setForm({ ...form, stock_count: e.target.value })} />
-                    </div>
-                  </div>
+                          </div>
+                      </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between">
                         <label className="text-xs font-medium text-zinc-400">Category</label>
-                        {form.category && (
+                            {form.category && (
                           <button type="button" onClick={() => setForm(prev => ({ ...prev, category: '', subcategory: '' }))} className="text-[11px] text-zinc-500 hover:text-white">Clear</button>
-                        )}
-                      </div>
+                            )}
+                          </div>
                       <div className="relative">
                         <select value={form.category || ''} onChange={e => setForm(prev => ({ ...prev, category: e.target.value, subcategory: '' }))} aria-label="Top-level product category"
                           className="w-full h-11 pl-3.5 pr-9 rounded-lg bg-black/50 border border-white/10 text-sm text-white outline-none appearance-none focus:border-[#ce112d]/60">
                           <option value="" className="bg-zinc-900">Uncategorized</option>
-                          {TOP_CATEGORIES.map(cat => (
+                              {TOP_CATEGORIES.map(cat => (
                             <option key={cat.id} value={cat.id} className="bg-zinc-900">{cat.en} ({cat.bn})</option>
-                          ))}
-                        </select>
+                              ))}
+                            </select>
                         <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
-                      </div>
-                    </div>
+                          </div>
+                        </div>
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between">
                         <label className="text-xs font-medium text-zinc-400">Subcategory</label>
-                        {form.subcategory && (
+                              {form.subcategory && (
                           <button type="button" onClick={() => setForm(prev => ({ ...prev, subcategory: '' }))} className="text-[11px] text-zinc-500 hover:text-white">Clear</button>
-                        )}
-                      </div>
+                              )}
+                            </div>
                       <div className="relative">
                         <select value={form.subcategory || ''} onChange={e => setForm(prev => ({ ...prev, subcategory: e.target.value }))} disabled={!form.category} aria-label="Product subcategory"
                           className="w-full h-11 pl-3.5 pr-9 rounded-lg bg-black/50 border border-white/10 text-sm text-white outline-none appearance-none focus:border-[#ce112d]/60 disabled:opacity-40">
                           <option value="" className="bg-zinc-900">None</option>
                           {form.category && getSubcategoriesForCategory(form.category, subcategoriesData).map(sub => (
                             <option key={sub.id} value={sub.id} className="bg-zinc-900">{sub.name_en || sub.en} ({sub.name_bn || sub.bn})</option>
-                          ))}
-                        </select>
+                                ))}
+                              </select>
                         <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" />
+                            </div>
+                          </div>
                       </div>
-                    </div>
-                  </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3474,7 +3480,7 @@ export default function Admin() {
                   <div>
                     <h3 className="text-sm font-semibold text-white">Photos & video</h3>
                     <p className="text-xs text-zinc-500 mt-0.5">Main photo required · Instagram optional</p>
-                  </div>
+            </div>
 
                   <div className="aspect-[4/5] w-full rounded-lg border border-white/10 bg-black/40 overflow-hidden relative">
                     {(previewImage || form.image_url) ? (
@@ -3499,20 +3505,20 @@ export default function Admin() {
                       <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-zinc-600 px-4 text-center">
                         <ImageIcon size={28} className="opacity-50" />
                         <p className="text-xs text-zinc-500">No photo yet</p>
-                      </div>
+                            </div>
                     )}
-                  </div>
+                        </div>
 
                   <label className="flex items-center gap-3 w-full px-3.5 py-3 rounded-lg border border-dashed border-white/15 cursor-pointer hover:border-[#ce112d]/50 hover:bg-white/[0.03] transition-colors">
                     <div className="w-9 h-9 rounded-lg bg-[#ce112d] flex items-center justify-center text-white shrink-0">
                       <Upload size={16} />
-                    </div>
+                            </div>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-white">Upload main photo</p>
                       <p className="text-[11px] text-zinc-500">Best 1080×1350</p>
-                    </div>
-                    <input type="file" className="hidden" accept="image/*" onChange={e => handleFileUpload(e, 'product')} />
-                  </label>
+                            </div>
+                            <input type="file" className="hidden" accept="image/*" onChange={e => handleFileUpload(e, 'product')} />
+                          </label>
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-zinc-400">Instagram video URL</label>
@@ -3521,22 +3527,22 @@ export default function Admin() {
                         className="w-full h-11 pl-3.5 pr-10 rounded-lg bg-black/50 border border-white/10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#ce112d]/50"
                         onChange={e => {
                           const video_url = e.target.value;
-                          setForm(prev => ({
-                            ...prev,
+                                  setForm(prev => ({
+                                    ...prev,
                             video_url,
                             description: descriptionWithVideoNote(prev.description, !!String(video_url).trim()),
                           }));
                         }} />
                       <Video size={14} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-                    </div>
-                  </div>
+                              </div>
+                            </div>
 
                   {form.video_url && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-zinc-500">Video preview</span>
                         <button type="button" onClick={() => setForm(prev => ({ ...prev, video_url: '', description: descriptionWithVideoNote(prev.description, false) }))} className="text-[11px] text-red-400 hover:underline">Clear</button>
-                      </div>
+                        </div>
                       <div className="aspect-[4/5] max-h-52 rounded-lg border border-white/10 overflow-hidden bg-black">
                         <VideoPlayer src={form.video_url} priority={true} />
                       </div>
@@ -3556,9 +3562,9 @@ export default function Admin() {
                           {copyBusy ? 'AI writing name & description…' : 'Analyzing photo…'}
                         </span>
                       ) : null}
-                    </div>
+                          </div>
                     <div className="grid grid-cols-4 gap-2">
-                      {form.images?.map((img, i) => (
+                        {form.images?.map((img, i) => (
                         <div key={i} className="relative aspect-[3/4] rounded-md overflow-hidden border border-white/10 group bg-black">
                           <img src={img} onError={(e) => { e.target.src = 'https://placehold.co/400x500/0a0a0c/ce112d?text=Error'; }} className="w-full h-full object-cover" alt="Gallery" />
                           <button type="button" className="absolute inset-0 bg-red-600/80 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
@@ -3574,24 +3580,24 @@ export default function Admin() {
                             }}>
                             <Trash2 size={14} className="text-white" />
                           </button>
-                        </div>
-                      ))}
+                          </div>
+                        ))}
                       <label className="aspect-[3/4] rounded-md border border-dashed border-white/15 flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-[#ce112d]/40 hover:bg-white/[0.03]">
                         <Plus size={16} className="text-zinc-400" />
                         <span className="text-[10px] text-zinc-500">Add</span>
-                        <input type="file" className="hidden" accept="image/*" multiple onChange={e => handleFileUpload(e, 'product')} />
-                      </label>
+                          <input type="file" className="hidden" accept="image/*" multiple onChange={e => handleFileUpload(e, 'product')} />
+                        </label>
+                      </div>
                     </div>
-                  </div>
                 </section>
+                </div>
               </div>
-            </div>
 
             <div className="rounded-xl border border-white/10 bg-[#111113] p-5 md:p-6 space-y-6">
               <div className="pb-4 border-b border-white/10">
                 <h3 className="text-sm font-semibold text-white">Sizes & colors</h3>
                 <p className="text-xs text-zinc-500 mt-0.5">Optional variants for the product page</p>
-              </div>
+            </div>
 
               <div className="space-y-6">
                 <div className="space-y-4 rounded-lg border border-white/5 bg-black/20 p-4 md:p-5">
@@ -3611,63 +3617,63 @@ export default function Admin() {
                   </div>
                   {form._sizesOn && <div className="flex gap-2">
                     <input value={customSizeInput} placeholder="e.g. S, M, L, 38, Free Size"
-                      onChange={e => setCustomSizeInput(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter' || e.key === ',') {
-                          e.preventDefault();
-                          const val = customSizeInput.trim().toUpperCase();
-                          if (val && !(form.available_sizes || []).some(s => (typeof s === 'object' ? s.name : s) === val)) {
-                            setForm({ ...form, available_sizes: [...(form.available_sizes || []), { name: val, is_available: true }] });
-                            setCustomSizeInput('');
-                          }
-                        }
-                      }}
+                          onChange={e => setCustomSizeInput(e.target.value)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ',') {
+                              e.preventDefault();
+                              const val = customSizeInput.trim().toUpperCase();
+                              if (val && !(form.available_sizes || []).some(s => (typeof s === 'object' ? s.name : s) === val)) {
+                                setForm({ ...form, available_sizes: [...(form.available_sizes || []), { name: val, is_available: true }] });
+                                setCustomSizeInput('');
+                              }
+                            }
+                          }}
                       className="flex-1 h-11 px-3.5 rounded-lg bg-black/50 border border-white/10 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-[#ce112d]/50 uppercase" />
                     <button type="button" onClick={() => {
-                      const val = customSizeInput.trim().toUpperCase();
-                      if (val && !(form.available_sizes || []).some(s => (typeof s === 'object' ? s.name : s) === val)) {
-                        setForm({ ...form, available_sizes: [...(form.available_sizes || []), { name: val, is_available: true }] });
-                        setCustomSizeInput('');
-                      }
+                            const val = customSizeInput.trim().toUpperCase();
+                            if (val && !(form.available_sizes || []).some(s => (typeof s === 'object' ? s.name : s) === val)) {
+                              setForm({ ...form, available_sizes: [...(form.available_sizes || []), { name: val, is_available: true }] });
+                              setCustomSizeInput('');
+                            }
                     }} className="px-4 h-11 bg-[#ce112d] hover:bg-[#b00e26] text-white rounded-lg text-xs font-semibold shrink-0">Add</button>
                   </div>}
                   {form._sizesOn && <div className="space-y-2">
                     <span className="text-[11px] text-zinc-500">Presets</span>
                     <div className="flex flex-wrap gap-1.5">
-                      {['S', 'M', 'L', 'XL', 'XXL', '36', '38', '40', '42', 'Free Size'].map(s => {
-                        const isAdded = (form.available_sizes || []).some(sz => (typeof sz === 'object' ? sz.name : sz) === s);
-                        return (
+                          {['S', 'M', 'L', 'XL', 'XXL', '36', '38', '40', '42', 'Free Size'].map(s => {
+                            const isAdded = (form.available_sizes || []).some(sz => (typeof sz === 'object' ? sz.name : sz) === s);
+                            return (
                           <button key={s} type="button" onClick={() => {
                             if (isAdded) setForm({ ...form, available_sizes: (form.available_sizes || []).filter(sz => (typeof sz === 'object' ? sz.name : sz) !== s) });
                             else setForm({ ...form, available_sizes: [...(form.available_sizes || []), { name: s, is_available: true }] });
                           }} className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors ${isAdded ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white' : 'bg-transparent border-white/10 text-zinc-400 hover:border-white/25 hover:text-white'}`}>{s}</button>
-                        );
-                      })}
-                    </div>
+                            );
+                          })}
+                        </div>
                   </div>}
                   {form._sizesOn && (form.available_sizes || []).length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {form.available_sizes.map((size, idx) => {
-                        const name = typeof size === 'object' ? size.name : size;
-                        const isAvailable = typeof size === 'object' ? (size.is_available ?? true) : true;
-                        return (
+                            {form.available_sizes.map((size, idx) => {
+                              const name = typeof size === 'object' ? size.name : size;
+                              const isAvailable = typeof size === 'object' ? (size.is_available ?? true) : true;
+                              return (
                           <div key={idx} className={`px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 border ${isAvailable ? 'bg-white/5 text-white border-white/15' : 'bg-transparent text-zinc-600 border-white/5 line-through'}`}>
-                            <span>{name}</span>
+                                  <span>{name}</span>
                             <button type="button" onClick={() => setForm({ ...form, available_sizes: (form.available_sizes || []).filter((_, i) => i !== idx) })} className="p-0.5 hover:text-red-400 text-zinc-500"><X size={12} /></button>
-                          </div>
-                        );
-                      })}
+                                </div>
+                              );
+                            })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
                     {/* Colors — one row per photo when this is on */}
                     <div className="space-y-4 pt-4">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 p-4">
-                        <div>
+                      <div>
                           <label className="text-sm font-semibold text-white">Colors from these photos</label>
                           <p className="text-[11px] text-zinc-500 mt-0.5">Leave off when the photos are the same product. Turn on when each photo is a different color — one photo becomes one row, then name it.</p>
-                        </div>
+                      </div>
                         <OnOffSwitch
                           on={!!form._photoColors}
                           disabled={!(form.images || []).length}
@@ -3684,7 +3690,7 @@ export default function Admin() {
                             });
                           }}
                         />
-                      </div>
+                        </div>
 
                       {form._photoColors && (
                         <div className="space-y-3">
@@ -3695,7 +3701,7 @@ export default function Admin() {
                             const color = typeof rawColor === 'object' ? rawColor : { name: rawColor, is_available: true, image: null, hex: null, sizes: [] };
                             const isAvailable = color.is_available ?? true;
                             const suggestions = colorNameFocus === idx ? suggestColorNames(color.name || '', 14) : [];
-                            return (
+                          return (
                               <div key={`${color.image || 'color'}-${idx}`} className="rounded-lg border border-white/10 bg-black/30 p-4">
                                 <div className="flex gap-3 sm:gap-4">
                                   <div className="w-20 h-28 sm:w-24 sm:h-32 rounded-lg overflow-hidden border border-white/15 bg-black shrink-0">
@@ -3703,8 +3709,8 @@ export default function Admin() {
                                       <img src={color.image} alt="" className="w-full h-full object-cover object-top" />
                                     ) : (
                                       <div className="w-full h-full" style={{ backgroundColor: color.hex || '#888' }} />
-                                    )}
-                                  </div>
+                                        )}
+                                      </div>
                                   <div className="flex-1 min-w-0 space-y-3">
                                     <div className="flex items-start justify-between gap-2">
                                       <div>
@@ -3720,7 +3726,7 @@ export default function Admin() {
                                           setForm({ ...form, available_colors: updated });
                                         }} className={`px-2.5 py-1.5 rounded-md text-[11px] font-medium ${isAvailable ? 'bg-white/5 text-zinc-400 hover:text-white' : 'bg-emerald-600 text-white'}`}>
                                           {isAvailable ? 'Mark sold out' : 'Restore'}
-                                        </button>
+                                    </button>
                                         <button type="button" onClick={() => {
                                           const images = (form.images || []).filter((img) => img !== color.image);
                                           setColorNameFocus(null);
@@ -3733,19 +3739,19 @@ export default function Admin() {
                                         }} className="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-md">
                                           <Trash2 size={14} />
                                         </button>
-                                      </div>
-                                    </div>
+                              </div>
+                            </div>
 
-                                    <div className="relative">
+                              <div className="relative">
                                       <span className="text-[10px] text-zinc-500 font-medium mb-1 block">Color name</span>
-                                      <input
+                                <input
                                         value={color.name || ''}
                                         placeholder="Search… Mehendi, Rani, Navy"
                                         autoComplete="off"
                                         onFocus={() => setColorNameFocus(idx)}
                                         onBlur={() => setTimeout(() => setColorNameFocus((cur) => (cur === idx ? null : cur)), 150)}
                                         onChange={(e) => {
-                                          const val = e.target.value;
+                                    const val = e.target.value;
                                           const exact = resolveColorByName(val);
                                           const updated = [...form.available_colors];
                                           updated[idx] = {
@@ -3761,11 +3767,11 @@ export default function Admin() {
                                       {colorNameFocus === idx && suggestions.length > 0 && (
                                         <div className="absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto rounded-lg border border-white/10 bg-zinc-950 shadow-2xl">
                                           {suggestions.map((s) => (
-                                            <button
+                          <button
                                               key={`${s.en}-${s.hex}`}
-                                              type="button"
+                            type="button"
                                               onMouseDown={(e) => e.preventDefault()}
-                                              onClick={() => {
+                            onClick={() => {
                                                 const updated = [...form.available_colors];
                                                 updated[idx] = { ...color, name: s.en, hex: s.hex };
                                                 setForm({ ...form, available_colors: updated });
@@ -3778,70 +3784,70 @@ export default function Admin() {
                                                 <span className="block text-xs font-semibold text-white truncate">{s.en}</span>
                                                 <span className="block text-[10px] text-zinc-500 truncate">{s.bn}</span>
                                               </span>
-                                            </button>
+                          </button>
                                           ))}
-                                        </div>
+                        </div>
                                       )}
-                                    </div>
-                                  </div>
+                      </div>
                                 </div>
+                              </div>
 
                                 {(form.available_sizes || []).length > 0 && (
                                   <div className="space-y-2 pt-3 mt-3 border-t border-white/10">
                                     <label className="text-[11px] font-medium text-zinc-500">Stock & SKU per size</label>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
                                       {form.available_sizes.map((sz, sIdx) => {
-                                        const sName = typeof sz === 'object' ? sz.name : sz;
-                                        const sObj = color.sizes?.find(s => (typeof s === 'object' ? s.name : s) === sName);
-                                        const isLinked = !!sObj;
-                                        return (
+                                      const sName = typeof sz === 'object' ? sz.name : sz;
+                                      const sObj = color.sizes?.find(s => (typeof s === 'object' ? s.name : s) === sName);
+                                      const isLinked = !!sObj;
+                                      return (
                                           <div key={sIdx} className={`p-3 rounded-lg border ${isLinked ? 'bg-black/40 border-[#ce112d]/30' : 'bg-black/10 border-white/5 opacity-60'}`}>
                                             <div className="flex items-center justify-between mb-2">
                                               <span className="text-xs font-semibold text-white">{sName}</span>
-                                              <input type="checkbox" checked={isLinked} onChange={() => {
-                                                const updated = [...form.available_colors];
-                                                const curSizes = color.sizes || [];
+                                            <input type="checkbox" checked={isLinked} onChange={() => {
+                                              const updated = [...form.available_colors];
+                                              const curSizes = color.sizes || [];
                                                 const newSizes = isLinked ? curSizes.filter(s => (typeof s === 'object' ? s.name : s) !== sName) : [...curSizes, { name: sName, stock: null, sku: '' }];
-                                                updated[idx] = { ...color, sizes: newSizes };
-                                                setForm({ ...form, available_colors: updated });
+                                              updated[idx] = { ...color, sizes: newSizes };
+                                              setForm({ ...form, available_colors: updated });
                                               }} className="w-4 h-4 accent-[#ce112d]" />
-                                            </div>
-                                            {isLinked && (
+                                          </div>
+                                          {isLinked && (
                                               <div className="space-y-2">
-                                                <div>
+                                              <div>
                                                   <p className="text-[10px] text-zinc-500 mb-1">Stock</p>
                                                   <input type="number" placeholder="Auto" value={sObj.stock !== undefined && sObj.stock !== null ? sObj.stock : ''} onChange={e => {
-                                                    const updated = [...form.available_colors];
+                                                  const updated = [...form.available_colors];
                                                     const rawVal = e.target.value;
                                                     const nextStock = rawVal === '' ? null : Math.max(0, parseInt(rawVal, 10) || 0);
                                                     const newSizes = color.sizes.map(s => (typeof s === 'object' ? s.name : s) === sName ? { ...s, stock: nextStock } : s);
-                                                    updated[idx] = { ...color, sizes: newSizes };
-                                                    setForm({ ...form, available_colors: updated });
+                                                  updated[idx] = { ...color, sizes: newSizes };
+                                                  setForm({ ...form, available_colors: updated });
                                                   }} className="w-full bg-zinc-900 border border-white/10 rounded-md h-8 px-2 text-xs text-white outline-none focus:border-[#ce112d]" />
-                                                </div>
-                                                <div>
+                                              </div>
+                                              <div>
                                                   <p className="text-[10px] text-zinc-500 mb-1">SKU</p>
                                                   <input type="text" placeholder="SKU" value={sObj.sku || ''} onChange={e => {
-                                                    const updated = [...form.available_colors];
-                                                    const newSizes = color.sizes.map(s => (typeof s === 'object' ? s.name : s) === sName ? { ...s, sku: e.target.value } : s);
-                                                    updated[idx] = { ...color, sizes: newSizes };
-                                                    setForm({ ...form, available_colors: updated });
+                                                  const updated = [...form.available_colors];
+                                                  const newSizes = color.sizes.map(s => (typeof s === 'object' ? s.name : s) === sName ? { ...s, sku: e.target.value } : s);
+                                                  updated[idx] = { ...color, sizes: newSizes };
+                                                  setForm({ ...form, available_colors: updated });
                                                   }} className="w-full bg-zinc-900 border border-white/10 rounded-md h-8 px-2 text-[11px] font-mono text-[#ce112d] outline-none focus:border-[#ce112d] uppercase" />
-                                                </div>
                                               </div>
-                                            )}
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
                                   </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
+                                            </div>
+                                          )}
+                            </div>
+                          );
+                        })}
+                      </div>
                       )}
-                    </div>
+                </div>
 
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
@@ -3935,22 +3941,22 @@ export default function Admin() {
                       <span className="font-semibold text-yellow-500">#{order.id.toString().slice(-6).toUpperCase()}</span>
                     </div>
                     <div className="flex gap-2.5">
-                      {(() => {
+                        {(() => {
                         const itemNames = orderItemNames(order.product_name);
-                        const product = products.find(p => p.id == order.product_id);
+                          const product = products.find(p => p.id == order.product_id);
                         const thumb = getOptimizedUrl(productImageForColor(product, orderLineColor(order)), mediaSizes.thumbnail);
                         return (
                           <>
                             <div className="relative w-12 h-14 shrink-0">
                               <div className="w-full h-full bg-black rounded-md overflow-hidden border border-white/10 flex items-center justify-center">
                                 {thumb ? <img src={thumb} className="w-full h-full object-cover" alt="" /> : <ShoppingBag size={16} className="text-zinc-700" />}
-                              </div>
+                      </div>
                               {itemNames.length > 1 && (
                                 <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ce112d] text-white text-[9px] font-bold flex items-center justify-center border border-black">
                                   {itemNames.length}
                                 </span>
                               )}
-                            </div>
+                        </div>
                             <div className="flex-1 min-w-0 space-y-1">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <h4 className="text-[12px] font-semibold text-white leading-snug truncate">{itemNames[0] || order.product_name}</h4>
@@ -3959,17 +3965,17 @@ export default function Admin() {
                                     +{itemNames.length - 1}
                                   </span>
                                 )}
-                              </div>
+                      </div>
                               <div className="flex flex-wrap gap-1">
                                 {order.size && <span className="bg-white/5 text-zinc-400 px-1.5 py-0.5 rounded text-[9px] border border-white/10">SZ: {order.size}</span>}
                                 {order.color && <span className="bg-white/5 text-zinc-400 px-1.5 py-0.5 rounded text-[9px] border border-white/10">COL: {order.color}</span>}
-                              </div>
+                    </div>
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <p className="text-[11px] text-[#ce112d] font-medium truncate">{order.customer_name}</p>
                                 {(order.is_gift === true || order.is_gift === 1 || order.is_gift === '1') && (
                                   <span className="shrink-0 text-[8px] font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-[#ce112d]/15 text-[#ce112d] border border-[#ce112d]/30">Gift</span>
                                 )}
-                              </div>
+                    </div>
                               <p className="text-[11px] text-zinc-500 truncate">{order.customer_phone}</p>
                               {(order.is_gift === true || order.is_gift === 1 || order.is_gift === '1') && order.recipient_name && (
                                 <p className="text-[10px] text-zinc-400 truncate">To: {order.recipient_name} · {order.recipient_phone || ''}</p>
@@ -4012,26 +4018,26 @@ export default function Admin() {
                 <span className="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-md border border-white/10">
                   {orders.filter(o => o && o.status !== 'Deleted' && o.status !== 'Canceled' && o.status !== 'Cancelled').length} open
                 </span>
-              </div>
-              <button
-                onClick={handleExportCSV}
+                  </div>
+                <button
+                  onClick={handleExportCSV}
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#121215] border border-white/10 text-[11px] font-semibold text-zinc-400 hover:border-[#ce112d]/40 hover:text-white transition-colors self-start sm:self-auto"
-              >
+                >
                 <Download size={14} className="text-[#ce112d]" />
-                CSV
-              </button>
+                  CSV
+                </button>
             </div>
 
             {/* Status / refund filters */}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-medium text-zinc-500 uppercase tracking-wider mr-1 inline-flex items-center gap-1">
                 <Filter size={11} /> Filter
-              </span>
+                                </span>
               {ORDER_LIST_FILTERS.map((f) => {
                 const active = orderListFilter === f.id;
                 const count = orders.filter((o) => matchesOrderListFilter(o, f.id)).length;
                 return (
-                  <button
+                                <button
                     key={f.id}
                     type="button"
                     onClick={() => setOrderListFilter(f.id)}
@@ -4043,13 +4049,13 @@ export default function Admin() {
                   >
                     {f.label}
                     <span className={`ml-1.5 ${active ? 'text-white/80' : 'text-zinc-600'}`}>{count}</span>
-                  </button>
+                                </button>
                 );
               })}
-            </div>
+                      </div>
 
             {/* Compact stats */}
-            {(() => {
+                        {(() => {
               const listed = orders.filter(o => o && o.status !== 'Deleted');
               const open = listed.filter(o => !isCanceledStatus(o.status));
               const revenue = open.reduce((acc, o) => acc + orderTotal(o), 0);
@@ -4070,22 +4076,22 @@ export default function Admin() {
                 { label: 'Shipped', value: shipped, color: 'border-t-sky-500', icon: <Truck size={14} className="text-sky-500" /> },
                 { label: 'Done', value: done, color: 'border-t-emerald-500', icon: <CheckCircle2 size={14} className="text-emerald-500" /> },
               ];
-              return (
+                            return (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                   {cards.map((c) => (
                     <div key={c.label} className={`rounded-lg border border-white/10 bg-[#121215] border-t-2 ${c.color} px-3 py-2.5 flex items-center justify-between gap-2`}>
                       <div className="min-w-0">
                         <p className="text-[10px] font-medium text-zinc-500 uppercase tracking-wider">{c.label}</p>
                         <p className="text-base font-semibold text-white truncate mt-0.5">{c.value}</p>
-                      </div>
+                                  </div>
                       <div className="w-8 h-8 rounded-md bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
                         {c.icon}
-                      </div>
-                    </div>
+                                </div>
+                                    </div>
                   ))}
-                </div>
-              );
-            })()}
+                              </div>
+                            );
+                        })()}
 
             {/* Mobile / Shared Order Details Modal */}
             {selectedOrder && (activeTab === 'pending-items' || (activeTab === 'orders' && !window.matchMedia('(min-width: 1024px)').matches)) && (
@@ -4123,8 +4129,8 @@ export default function Admin() {
                       <div className="flex flex-col items-center justify-center py-16 rounded-lg border border-white/10 bg-zinc-900/50 text-zinc-600">
                         <ShoppingBag size={28} />
                         <p className="mt-2 text-xs font-medium">No matching orders</p>
-                      </div>
-                    );
+                    </div>
+                  );
                   }
 
                   return filteredOrders.map(o => {
@@ -4135,16 +4141,16 @@ export default function Admin() {
 
                     const itemNames = orderItemNames(o.product_name);
                     const firstItemName = itemNames[0] || '';
-                    const firstItemSku = (o.product_name || '').match(/\(SKU:\s*([^)]*)\)/i)?.[1]?.trim();
-                    const targetProduct =
-                      products.find(p => p.id == o.product_id) ||
-                      products.find(p => firstItemSku && (p.platform_id == firstItemSku || p.serial_no == firstItemSku)) ||
-                      products.find(p => p.name === firstItemName) ||
-                      products.find(p => p.name && firstItemName && p.name.toLowerCase().includes(firstItemName.toLowerCase()));
+                              const firstItemSku = (o.product_name || '').match(/\(SKU:\s*([^)]*)\)/i)?.[1]?.trim();
+                              const targetProduct =
+                                products.find(p => p.id == o.product_id) ||
+                                products.find(p => firstItemSku && (p.platform_id == firstItemSku || p.serial_no == firstItemSku)) ||
+                                products.find(p => p.name === firstItemName) ||
+                                products.find(p => p.name && firstItemName && p.name.toLowerCase().includes(firstItemName.toLowerCase()));
                     const thumb = getOptimizedUrl(productImageForColor(targetProduct, orderLineColor(o)), mediaSizes.thumbnail);
 
                     return (
-                      <button
+                        <button
                         key={o.id}
                         type="button"
                         onClick={() => setSelectedOrder(o)}
@@ -4157,18 +4163,18 @@ export default function Admin() {
                         <div className="flex gap-2.5">
                           <div className="relative w-12 h-14 shrink-0">
                             <div className="w-full h-full rounded-md overflow-hidden border border-white/10 bg-black flex items-center justify-center">
-                              {thumb ? (
-                                <img src={thumb} className="w-full h-full object-cover" alt="" />
-                              ) : (
+                                    {thumb ? (
+                                      <img src={thumb} className="w-full h-full object-cover" alt="" />
+                                    ) : (
                                 <ShoppingBag size={16} className="text-zinc-700" />
                               )}
-                            </div>
+                                      </div>
                             {itemNames.length > 1 && (
                               <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ce112d] text-white text-[9px] font-bold flex items-center justify-center border border-black">
                                 {itemNames.length}
                               </span>
-                            )}
-                          </div>
+                                    )}
+                                    </div>
                           <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                             <div>
                               <div className="flex items-center justify-between gap-2 mb-0.5">
@@ -4180,7 +4186,7 @@ export default function Admin() {
                                   o.status === 'Delivered' ? 'bg-green-500/15 text-green-400' :
                                   'bg-red-500/15 text-red-400'
                                 }`}>{o.status}</span>
-                              </div>
+                                  </div>
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <p className="text-[12px] font-semibold text-white truncate leading-snug">
                                   {firstItemName || 'Custom Order'}
@@ -4190,7 +4196,7 @@ export default function Admin() {
                                     +{itemNames.length - 1}
                                   </span>
                                 )}
-                              </div>
+                                      </div>
                               <p className="text-[11px] text-zinc-500 truncate mt-0.5">{o.customer_name}</p>
                               {isOrderContacted(o) && (
                                 <p className="text-[9px] font-semibold text-sky-300 mt-1 inline-flex items-center gap-1">
@@ -4205,20 +4211,20 @@ export default function Admin() {
                                   Advance refunded · অ্যাডভান্স ফেরত দেওয়া হয়েছে
                                 </p>
                               )}
-                            </div>
+                                      </div>
                             <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-white/5">
                               <p className="text-[12px] font-semibold text-[#ce112d]">৳{(amount || 0).toLocaleString()}</p>
                               <p className="text-[10px] text-zinc-500 uppercase flex items-center gap-0.5 truncate max-w-[45%]">
                                 <MapPin size={10} className="shrink-0" /> {o.delivery_area}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
                       </button>
-                    );
-                  });
-                })()}
-              </div>
+                              );
+                            });
+                          })()}
+                          </div>
 
               {/* RIGHT: details */}
               <div className="col-span-8 bg-[#121215]/40 border border-white/10 rounded-xl overflow-hidden flex flex-col">
@@ -4226,10 +4232,10 @@ export default function Admin() {
                   <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-2">
                     <div className="w-12 h-12 bg-zinc-900 rounded-lg flex items-center justify-center border border-white/5">
                       <ShoppingBag size={22} className="text-zinc-600" />
-                    </div>
+                            </div>
                     <h3 className="text-sm font-semibold text-zinc-300">Select an order</h3>
                     <p className="text-zinc-500 text-xs max-w-xs">Customer, items, payment and status appear here.</p>
-                  </div>
+                            </div>
                 ) : (
                   <OrderDetailsPanel
                     order={selectedOrder}
@@ -4274,7 +4280,7 @@ export default function Admin() {
                       <div className="flex gap-2.5">
                         <div className="relative w-12 h-14 shrink-0">
                           <div className="w-full h-full bg-black rounded-md overflow-hidden border border-white/10">
-                            {productThumb && <img src={getOptimizedUrl(productThumb, mediaSizes.thumbnail)} className="w-full h-full object-cover" alt="" />}
+                          {productThumb && <img src={getOptimizedUrl(productThumb, mediaSizes.thumbnail)} className="w-full h-full object-cover" alt="" />}
                           </div>
                           {itemNames.length > 1 && (
                             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ce112d] text-white text-[9px] font-bold flex items-center justify-center border border-black">
@@ -4298,7 +4304,7 @@ export default function Admin() {
                             {itemNames.length > 1 && (
                               <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#ce112d]/15 text-[#ce112d] border border-[#ce112d]/30">
                                 +{itemNames.length - 1}
-                              </span>
+                            </span>
                             )}
                           </div>
                           {isOrderContacted(o) && (
@@ -4320,7 +4326,7 @@ export default function Admin() {
                           </div>
                         </div>
                       </div>
-                    </button>
+                          </button>
                   );
                 });
               })()}
@@ -4375,7 +4381,7 @@ export default function Admin() {
                           {new Date(o.created_at).toLocaleDateString()}
                         </p>
                         <span className="px-1.5 py-0.5 bg-red-500/10 text-red-400 text-[9px] font-semibold uppercase rounded border border-red-500/20">Deleted</span>
-                      </div>
+                        </div>
                       <div className="flex gap-2.5">
                         <div className="w-12 h-14 bg-black rounded-md overflow-hidden shrink-0 border border-white/10 flex items-center justify-center">
                           {productThumb ? (
@@ -4412,9 +4418,9 @@ export default function Admin() {
                 <Archive className="mx-auto text-zinc-700" size={28} />
                 <p className="text-sm font-semibold text-zinc-400">Trash is empty</p>
                 <p className="text-xs text-zinc-600">No deleted orders</p>
-              </div>
+                </div>
             )}
-          </div>
+                </div>
         ) : activeTab === 'reviews' ? (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -4424,7 +4430,7 @@ export default function Admin() {
               <span className="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-md border border-white/10">
                 {reviews.length} total
               </span>
-            </div>
+              </div>
 
             {/* Admin upload — shows on homepage featured strip */}
             <div className="rounded-lg border border-white/10 bg-[#121215] p-4 space-y-4">
@@ -4519,7 +4525,7 @@ export default function Admin() {
                     >
                       Remove
                     </button>
-                  </div>
+          </div>
                 ))}
               </div>
             </div>
@@ -4545,19 +4551,19 @@ export default function Admin() {
 
               <div className="lg:col-span-3 rounded-lg border border-white/10 bg-[#121215] p-3 space-y-2">
                 <p className="text-[10px] font-medium text-zinc-500 uppercase tracking-wider">Distribution</p>
-                {[5, 4, 3, 2, 1].map(stars => {
-                  const count = reviews.filter(r => r.rating === stars).length;
-                  const percentage = reviews.length > 0 ? (count / reviews.length) * 100 : 0;
-                  return (
+                  {[5, 4, 3, 2, 1].map(stars => {
+                    const count = reviews.filter(r => r.rating === stars).length;
+                    const percentage = reviews.length > 0 ? (count / reviews.length) * 100 : 0;
+                    return (
                     <div key={stars} className="flex items-center gap-2">
                       <span className="text-[10px] font-semibold text-zinc-500 w-3">{stars}</span>
                       <div className="flex-1 h-1.5 bg-black/40 rounded-full overflow-hidden border border-white/5">
                         <div className="h-full bg-[#ce112d]" style={{ width: `${percentage}%` }} />
-                      </div>
+                        </div>
                       <span className="text-[10px] font-semibold text-zinc-400 w-6 text-right">{count}</span>
-                    </div>
-                  );
-                })}
+                      </div>
+                    );
+                  })}
               </div>
             </div>
 
@@ -4596,7 +4602,7 @@ export default function Admin() {
                         >
                           Delete
                         </button>
-                      </div>
+                    </div>
                     </div>
                     {r.image_url && (
                       <img src={r.image_url} alt="" className="w-full h-36 object-cover object-top rounded-md border border-white/10" />
@@ -4628,43 +4634,43 @@ export default function Admin() {
                     {activeTab === 'published' ? 'Live' : activeTab === 'pending' ? 'Draft' : 'Sold Out'} <span className="text-[#ce112d]">Products</span>
                   </h2>
                   <span className="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-md border border-white/10">
-                    {products.filter(p => {
-                      if (!p) return false;
-                      if (activeTab === 'soldout') return p.is_sold_out;
-                      return p.status === activeTab && !p.is_sold_out;
+                      {products.filter(p => {
+                        if (!p) return false;
+                        if (activeTab === 'soldout') return p.is_sold_out;
+                        return p.status === activeTab && !p.is_sold_out;
                     }).length} items
                   </span>
-                  {hasMoreProducts && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleLoadMoreProducts}
-                        disabled={loading}
+                    {hasMoreProducts && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleLoadMoreProducts}
+                          disabled={loading}
                         className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-[11px] font-semibold text-[#ce112d] bg-[#ce112d]/10 border border-[#ce112d]/20 hover:bg-[#ce112d]/20 disabled:opacity-50"
-                      >
+                        >
                         {loading ? <RotateCcw size={11} className="animate-spin" /> : <Plus size={11} />}
                         Load 100
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleLoadAllProducts}
-                        disabled={loading}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleLoadAllProducts}
+                          disabled={loading}
                         className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-[11px] font-semibold text-white bg-zinc-800 border border-white/10 hover:bg-zinc-700 disabled:opacity-50"
-                      >
+                        >
                         <Sparkles size={11} className="text-amber-400" />
                         Load all
-                      </button>
-                    </>
-                  )}
+                        </button>
+                      </>
+                    )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowRangeDeleteModal(true)}
+                    <button
+                      type="button"
+                      onClick={() => setShowRangeDeleteModal(true)}
                   className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[11px] font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 self-start"
-                >
+                    >
                   <Trash2 size={11} />
                   Delete range
-                </button>
+                    </button>
               </div>
 
               {/* Filter bar */}

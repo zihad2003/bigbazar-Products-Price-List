@@ -70,7 +70,7 @@ function buildPages(lang) {
   const isEn = lang === 'en';
 
   return {
-    '/contact-us': {
+  '/contact-us': {
       title: pick(lang, 'যোগাযোগ', 'Contact'),
       intro: pick(
         lang,
@@ -94,8 +94,8 @@ function buildPages(lang) {
                     <div>
                       <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#5C574F] mb-1">{item.label}</p>
                       <p className="text-[17px] font-semibold text-[#1F1D1B]">{item.value}</p>
-                    </div>
-                  </div>
+            </div>
+          </div>
                 );
                 return item.href ? (
                   <a
@@ -168,7 +168,7 @@ function buildPages(lang) {
                       {pick(lang, 'Google Maps-এ দেখুন', 'Open in Google Maps')}
                     </a>
                   )}
-                </div>
+            </div>
               </Reveal>
             );
           })}
@@ -176,7 +176,7 @@ function buildPages(lang) {
       ),
     },
 
-    '/size-guide': {
+  '/size-guide': {
       title: pick(lang, 'সাইজ গাইড', 'Size Guide'),
       intro: pick(
         lang,
@@ -189,26 +189,26 @@ function buildPages(lang) {
           <Reveal>
             <div className="overflow-x-auto border-y border-[#1F1D1B]/12">
               <table className="w-full text-center text-[15px] md:text-[16px]">
-                <thead>
+            <thead>
                   <tr className="border-b border-[#1F1D1B]/12">
                     {['Size', 'Chest', 'Length', 'Fit'].map((h) => (
                       <th key={h} className="py-4 px-3 font-bold text-[#B3122B] tracking-wide text-[13px] uppercase">
                         {h}
                       </th>
                     ))}
-                  </tr>
-                </thead>
+              </tr>
+            </thead>
                 <tbody className="text-[#1F1D1B]">
                   {SIZE_ROWS.map((row) => (
                     <tr key={row[0]} className="border-b border-[#1F1D1B]/08 last:border-0">
                       {row.map((cell) => (
                         <td key={`${row[0]}-${cell}`} className="py-3.5 px-3 font-medium">{cell}</td>
                       ))}
-                    </tr>
+              </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+            </tbody>
+          </table>
+        </div>
           </Reveal>
 
           <SectionBlock title={pick(lang, 'সন্দেহ হলে', 'If you are unsure')}>
@@ -262,7 +262,7 @@ function buildPages(lang) {
                   <p className="text-[15px] md:text-[16px] leading-[1.7] text-[#3D3A36]">{z.desc}</p>
                 </div>
               ))}
-            </div>
+          </div>
           </Reveal>
 
           <SectionBlock title={pick(lang, 'নোট', 'Note')}>
@@ -278,7 +278,7 @@ function buildPages(lang) {
       ),
     },
 
-    '/returns': {
+  '/returns': {
       title: pick(lang, 'রিটার্ন ও এক্সচেঞ্জ', 'Returns & Exchange'),
       intro: pick(
         lang,
@@ -317,13 +317,13 @@ function buildPages(lang) {
                 <Phone size={18} strokeWidth={1.75} />
                 {pick(lang, `কল · ${STORE.helpline}`, `Call · ${STORE.helpline}`)}
               </a>
-            </div>
+        </div>
           </SectionBlock>
         </>
       ),
-    },
+  },
 
-    '/store-locations': {
+  '/store-locations': {
       title: pick(lang, 'শোরুম লোকেশন', 'Store Location'),
       intro: pick(
         lang,
@@ -360,13 +360,13 @@ function buildPages(lang) {
                 <MessageCircle size={18} strokeWidth={1.75} />
                 WhatsApp
               </a>
-            </div>
+          </div>
           </Reveal>
         </>
       ),
     },
 
-    '/privacy-policy': {
+  '/privacy-policy': {
       title: pick(lang, 'গোপনীয়তা নীতি', 'Privacy Policy'),
       intro: pick(
         lang,
@@ -452,15 +452,15 @@ function buildPages(lang) {
                 <div>
                   <h2 className="text-lg md:text-xl font-bold text-[#1F1D1B] mb-1.5" style={serif}>{item.t}</h2>
                   <p className="text-[16px] md:text-[17px] leading-[1.75] text-[#3D3A36]">{item.d}</p>
-                </div>
-              </div>
+        </div>
+      </div>
             </Reveal>
           ))}
         </div>
       ),
-    },
+  },
 
-    '/refund': {
+  '/refund': {
       title: pick(lang, 'রিফান্ড পলিসি', 'Refund Policy'),
       intro: pick(
         lang,

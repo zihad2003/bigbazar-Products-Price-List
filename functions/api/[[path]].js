@@ -1598,6 +1598,115 @@ async function sendOrderNotificationEmail(env, order, conn = null) {
 }
 
 /**
+ * Email the customer immediately when their order is placed (pending).
+ * This is different from sendCustomerOrderConfirmedEmail which fires when admin confirms.
+ * Returns { ok, reason?, to? }. Caller must not await this on the HTTP path.
+ */
+async function sendCustomerOrderPlacedEmail(env, order) {
+  const readEnv = (key) => env?.[key] || (typeof process !== 'undefined' && process.env?.[key]) || '';
+  const smtpUser = readEnv('SMTP_USER');
+  const smtpPass = String(readEnv('SMTP_PASS')).replace(/\s+/g, '');
+  if (!smtpUser || !smtpPass) {
+    console.warn('Customer placed email skipped: SMTP_USER / SMTP_PASS not set');
+    return { ok: false, reason: 'smtp_unset' };
+  }
+  const to = normalizeOptionalEmail(order.customer_email);
+  if (!to) {
+    console.warn('Customer placed email skipped: no customer_email', order?.id);
+    return { ok: false, reason: 'no_customer_email' };
+  }
+
+  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
+  const from = `${fromName} <${smtpUser}>`;
+  const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+  const siteOrigin = String(readEnv('PUBLIC_SITE_ORIGIN') || 'https://onlinebigbazar.com').replace(/\/$/, '');
+  const helpline = String(readEnv('SHOP_PHONE') || '01857045449').trim();
+  const shortId = String(order.id || '').slice(-6).toUpperCase();
+  const taka = (n) => `৳${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+  const customerName = String(order.customer_name || 'Customer').trim();
+  const areaLabel = { mirsarai: 'Mirsarai (ফ্রি ডেলিভারি)', chattogram: 'Chattogram', outside: 'Outside Chattogram' }[order.deliveryArea] || (order.deliveryArea || '');
+  const trackSection = order.track_code
+    ? `<div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;text-align:center">
+         <div style="font-size:11px;color:#166534;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Track Code</div>
+         <div style="font-size:28px;font-weight:900;letter-spacing:0.2em;color:#15803d">${escapeEmailHtml(order.track_code)}</div>
+         <div style="font-size:12px;color:#4b5563;margin-top:4px">অর্ডার ট্র্যাক করতে এই কোডটি রাখুন</div>
+       </div>`
+    : '';
+
+  const rowsHtml = (Array.isArray(order.lines) ? order.lines : [])
+    .map((l) => `<tr>
+      <td style="padding:10px 8px;border-bottom:1px solid #f0f0f0;font-size:13px;color:#1f1d1b">${escapeEmailHtml(l.name)}${
+        l.color || l.size
+          ? `<div style="color:#777;font-size:11px;margin-top:2px">${escapeEmailHtml([l.color, l.size].filter(Boolean).join(' · '))}</div>`
+          : ''
+      }</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #f0f0f0;text-align:center;font-size:13px;color:#555">${l.qty}</td>
+      <td style="padding:10px 8px;border-bottom:1px solid #f0f0f0;text-align:right;font-size:13px;font-weight:600;color:#1f1d1b">${taka(l.unitPrice * l.qty)}</td>
+    </tr>`)
+    .join('');
+
+  const subject = `Big Bazar – আপনার অর্ডার পাওয়া গেছে #${shortId}`;
+  const html = `<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f4f5;padding:24px 12px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7">
+        <tr><td style="background:#0a0a0c;padding:20px 24px">
+          <div style="font-size:18px;font-weight:900;font-style:italic"><span style="color:#ce112d">BIG</span><span style="color:#fff"> BAZAR</span></div>
+          <div style="margin-top:6px;font-size:12px;color:#a1a1aa;letter-spacing:0.04em">অর্ডার নিশ্চিত হয়েছে ✓</div>
+        </td></tr>
+        <tr><td style="padding:24px;color:#1f1d1b;font-size:14px;line-height:1.65">
+          <p style="margin:0 0 8px">প্রিয় ${escapeEmailHtml(customerName)},</p>
+          <p style="margin:0 0 16px;color:#374151">আপনার অর্ডার <strong>#${escapeEmailHtml(shortId)}</strong> সফলভাবে পাওয়া গেছে! আমরা শীঘ্রই কনফার্ম করব এবং ডেলিভারির ব্যবস্থা নেব।</p>
+          ${trackSection}
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#a1a1aa;margin:0 0 8px">অর্ডারকৃত পণ্য</div>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #f0f0f0;border-radius:12px;overflow:hidden">
+            <tr style="background:#fafafa">
+              <th align="left" style="padding:9px 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a">পণ্য</th>
+              <th style="padding:9px 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a">পরিমাণ</th>
+              <th align="right" style="padding:9px 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a">মূল্য</th>
+            </tr>
+            ${rowsHtml}
+            <tr>
+              <td colspan="2" style="padding:9px 8px;font-size:13px;color:#52525b">ডেলিভারি চার্জ${areaLabel ? ` (${escapeEmailHtml(areaLabel)})` : ''}</td>
+              <td align="right" style="padding:9px 8px;font-size:13px;color:#52525b">${taka(order.delivery_charge)}</td>
+            </tr>
+            <tr>
+              <td colspan="2" style="padding:12px 8px;border-top:1px solid #eee;font-size:15px;font-weight:800;color:#1f1d1b">মোট</td>
+              <td align="right" style="padding:12px 8px;border-top:1px solid #eee;font-size:15px;font-weight:800;color:#ce112d">${taka(order.total_amount)}</td>
+            </tr>
+          </table>
+          <div style="margin-top:16px;padding:12px 14px;border-radius:10px;background:#fafafa;border:1px solid #f0f0f0;font-size:13px;color:#374151">
+            <div style="font-weight:700;margin-bottom:4px">ডেলিভারি ঠিকানা</div>
+            <div>${escapeEmailHtml(order.customer_address || '')}</div>
+            ${order.customer_phone ? `<div style="margin-top:4px;color:#6b7280">ফোন: ${escapeEmailHtml(order.customer_phone)}</div>` : ''}
+          </div>
+          <p style="margin:16px 0 8px;font-size:13px;color:#52525b">কোনো প্রশ্নের জন্য আমাদের হেল্পলাইনে যোগাযোগ করুন।</p>
+          <p style="margin:0;font-size:14px;font-weight:700">Helpline: <a href="tel:${escapeEmailHtml(helpline)}" style="color:#ce112d;text-decoration:none">${escapeEmailHtml(helpline)}</a></p>
+          <p style="margin:20px 0 0;font-size:12px;color:#a1a1aa"><a href="${siteOrigin}" style="color:#71717a">${escapeEmailHtml(siteOrigin.replace(/^https?:\/\//, ''))}</a></p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body></html>`;
+
+  const text = [
+    `Big Bazar — অর্ডার পাওয়া গেছে #${shortId}`,
+    `প্রিয় ${customerName},`,
+    `আপনার অর্ডার #${shortId} পাওয়া গেছে।`,
+    order.track_code ? `ট্র্যাক কোড: ${order.track_code}` : '',
+    `ডেলিভারি চার্জ: ${taka(order.delivery_charge)}`,
+    `মোট: ${taka(order.total_amount)}`,
+    `Helpline: ${helpline}`,
+    siteOrigin,
+  ].filter(Boolean).join('\n');
+
+  await deliverSmtpMail(readEnv, smtpUser, smtpPass, { from, replyTo, to, subject, html, text });
+  return { ok: true, to };
+}
+
+/**
  * Email the customer when admin confirms advance / marks order confirmed.
  * Returns { ok, reason?, to? }. Caller must not await this on the HTTP path.
  */
@@ -1623,8 +1732,39 @@ async function sendCustomerOrderConfirmedEmail(env, order) {
   const shortId = String(order.id || '').slice(-6).toUpperCase();
   const taka = (n) => `৳${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
   const customerName = String(order.customer_name || 'Customer').trim();
-  const productSummary = String(order.product_name || 'Your items').trim().slice(0, 400);
-  const total = taka(order.total_amount);
+  const subtotal = Number(order.product_price || 0);
+  const deliveryCharge = Number(order.delivery_charge || 0);
+  const totalAmount = Number(order.total_amount || (subtotal + deliveryCharge));
+  const total = taka(totalAmount);
+  const customerPhone = String(order.customer_phone || '').trim();
+  const customerAddress = String(order.customer_address || '').trim();
+  const orderStatus = String(order.status || 'Confirmed').trim();
+
+  const parsedLines = String(order.product_name || '')
+    .split(' + ')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map(parseOrderStockLine);
+
+  const qtyTotal = parsedLines.reduce((acc, l) => acc + (Number(l.qty) || 1), 0) || 1;
+  const fallbackUnitPrice = subtotal > 0 ? Math.round(subtotal / qtyTotal) : 0;
+
+  const rowsHtml = parsedLines.length
+    ? parsedLines
+        .map((l) => {
+          const qty = Number(l.qty) || 1;
+          const lineAmount = parsedLines.length === 1 && subtotal > 0 ? subtotal : fallbackUnitPrice * qty;
+          const variant = [l.color, l.size].filter(Boolean).join(' · ');
+          return `<tr>
+            <td style="padding:10px 8px;border-bottom:1px solid #f0f0f0;font-size:13px;color:#1f1d1b">${escapeEmailHtml(l.name)}${
+              variant ? `<div style="color:#777;font-size:11px;margin-top:2px">${escapeEmailHtml(variant)}</div>` : ''
+            }</td>
+            <td style="padding:10px 8px;border-bottom:1px solid #f0f0f0;text-align:center;font-size:13px;color:#555">${qty}</td>
+            <td style="padding:10px 8px;border-bottom:1px solid #f0f0f0;text-align:right;font-size:13px;font-weight:600;color:#1f1d1b">${lineAmount > 0 ? taka(lineAmount) : '—'}</td>
+          </tr>`;
+        })
+        .join('')
+    : `<tr><td colspan="3" style="padding:10px 8px;font-size:13px;color:#1f1d1b">${escapeEmailHtml(String(order.product_name || 'Your items').slice(0, 400))}</td></tr>`;
 
   const subject = `Big Bazar — Order #${shortId} confirmed / অর্ডার কনফার্ম হয়েছে`;
   const html = `<!DOCTYPE html>
@@ -1635,18 +1775,38 @@ async function sendCustomerOrderConfirmedEmail(env, order) {
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4e4e7">
         <tr><td style="background:#0a0a0c;padding:20px 24px">
           <div style="font-size:18px;font-weight:900;font-style:italic"><span style="color:#ce112d">BIG</span><span style="color:#fff"> BAZAR</span></div>
-          <div style="margin-top:6px;font-size:12px;color:#a1a1aa">Order confirmed</div>
+          <div style="margin-top:6px;font-size:12px;color:#34d399;font-weight:700">Order Confirmed · ${escapeEmailHtml(orderStatus)} ✓</div>
         </td></tr>
         <tr><td style="padding:24px;color:#1f1d1b;font-size:14px;line-height:1.65">
-          <p style="margin:0 0 12px">প্রিয় ${escapeEmailHtml(customerName)},</p>
-          <p style="margin:0 0 12px">আপনার অর্ডার <strong>#${escapeEmailHtml(shortId)}</strong> কনফার্ম হয়েছে। ডেলিভারি চার্জ/অ্যাডভান্স পেয়েছি — ধন্যবাদ!</p>
-          <div style="padding:14px 16px;border-radius:12px;background:#fafafa;border:1px solid #f0f0f0;margin:16px 0">
-            <div style="font-size:12px;color:#71717a;margin-bottom:4px">Items</div>
-            <div style="font-weight:600">${escapeEmailHtml(productSummary)}</div>
-            <div style="margin-top:10px;font-size:12px;color:#71717a">Total</div>
-            <div style="font-size:20px;font-weight:800;color:#ce112d">${total}</div>
-          </div>
-          <p style="margin:0 0 8px;font-size:13px;color:#52525b">কোনো প্রশ্ন থাকলে হেল্পলাইনে কল করুন।</p>
+          <p style="margin:0 0 8px">প্রিয় ${escapeEmailHtml(customerName)},</p>
+          <p style="margin:0 0 16px">আপনার অর্ডার <strong>#${escapeEmailHtml(shortId)}</strong> কনফার্ম হয়েছে। ডেলিভারির জন্য প্রস্তুত করা হচ্ছে — ধন্যবাদ!</p>
+          <div style="font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#a1a1aa;margin:0 0 8px">অর্ডারকৃত পণ্য</div>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #f0f0f0;border-radius:12px;overflow:hidden">
+            <tr style="background:#fafafa">
+              <th align="left" style="padding:9px 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a">পণ্য</th>
+              <th style="padding:9px 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a">পরিমাণ</th>
+              <th style="padding:9px 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#71717a">মূল্য</th>
+            </tr>
+            ${rowsHtml}
+            ${subtotal > 0 ? `<tr>
+              <td colspan="2" style="padding:9px 8px;font-size:13px;color:#52525b">সাবটোটাল (Subtotal)</td>
+              <td align="right" style="padding:9px 8px;font-size:13px;color:#52525b">${taka(subtotal)}</td>
+            </tr>` : ''}
+            <tr>
+              <td colspan="2" style="padding:9px 8px;font-size:13px;color:#52525b">ডেলিভারি চার্জ</td>
+              <td align="right" style="padding:9px 8px;font-size:13px;color:#52525b">${taka(deliveryCharge)}</td>
+            </tr>
+            <tr>
+              <td colspan="2" style="padding:12px 8px;border-top:1px solid #eee;font-size:15px;font-weight:800;color:#1f1d1b">মোট (Total)</td>
+              <td align="right" style="padding:12px 8px;border-top:1px solid #eee;font-size:15px;font-weight:800;color:#ce112d">${total}</td>
+            </tr>
+          </table>
+          ${(customerAddress || customerPhone) ? `<div style="margin-top:16px;padding:12px 14px;border-radius:10px;background:#fafafa;border:1px solid #f0f0f0;font-size:13px;color:#374151">
+            <div style="font-weight:700;margin-bottom:4px">ডেলিভারি তথ্য</div>
+            ${customerAddress ? `<div>${escapeEmailHtml(customerAddress)}</div>` : ''}
+            ${customerPhone ? `<div style="margin-top:4px;color:#6b7280">ফোন: ${escapeEmailHtml(customerPhone)}</div>` : ''}
+          </div>` : ''}
+          <p style="margin:16px 0 8px;font-size:13px;color:#52525b">কোনো প্রশ্ন থাকলে হেল্পলাইনে কল করুন।</p>
           <p style="margin:0;font-size:14px;font-weight:700">Helpline: <a href="tel:${escapeEmailHtml(helpline)}" style="color:#ce112d;text-decoration:none">${escapeEmailHtml(helpline)}</a></p>
           <p style="margin:20px 0 0;font-size:12px;color:#a1a1aa"><a href="${siteOrigin}" style="color:#71717a">${escapeEmailHtml(siteOrigin.replace(/^https?:\/\//, ''))}</a></p>
         </td></tr>
@@ -1656,14 +1816,18 @@ async function sendCustomerOrderConfirmedEmail(env, order) {
 </body></html>`;
 
   const text = [
-    `Big Bazar — Order #${shortId} confirmed`,
-    `Priyo ${customerName},`,
-    `Apnar order #${shortId} confirm hoyeche. Delivery charge/advance pawa geche — dhonyobad!`,
-    `Items: ${productSummary}`,
+    `Big Bazar — Order #${shortId} confirmed (${orderStatus})`,
+    `প্রিয় ${customerName},`,
+    `আপনার অর্ডার #${shortId} কনফার্ম হয়েছে।`,
+    `পণ্য: ${String(order.product_name || 'Your items').slice(0, 400)}`,
+    subtotal > 0 ? `Subtotal: ${taka(subtotal)}` : '',
+    `Delivery Charge: ${taka(deliveryCharge)}`,
     `Total: ${total}`,
+    customerPhone ? `Phone: ${customerPhone}` : '',
+    customerAddress ? `Address: ${customerAddress}` : '',
     `Helpline: ${helpline}`,
     siteOrigin,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   await deliverSmtpMail(readEnv, smtpUser, smtpPass, {
     from,
@@ -3370,6 +3534,31 @@ async function placeShopOrder(c, o, customerId = null, signals = null) {
       console.log('order email sent for', id);
     } catch (err) {
       console.error('order email error:', err?.message || err);
+    }
+
+    // Customer order-placed confirmation email
+    try {
+      const custEmail = normalizeOptionalEmail(o.customer_email);
+      if (custEmail) {
+        await sendCustomerOrderPlacedEmail(c.env, {
+          id,
+          customer_name: o.customer_name,
+          customer_email: custEmail,
+          customer_phone: o.customer_phone,
+          customer_address: o.customer_address,
+          product_name: emailPayload.id ? String(o.product_name || '').substring(0, 400) : '',
+          product_price: calculatedSubtotal,
+          delivery_charge: calculatedDeliveryCharge,
+          total_amount: calculatedTotalAmount,
+          track_code: issuedTrackCode || '',
+          lines: orderLines,
+          deliveryArea: normalizedArea,
+          paymentRef: o.last_four_digits || 'COD',
+        });
+        console.log('customer placed email sent for', id, 'to', custEmail.replace(/(.{2}).*(@.*)/, '$1***$2'));
+      }
+    } catch (err) {
+      console.error('customer placed email error:', err?.message || err);
     }
 
     try {
@@ -6118,6 +6307,8 @@ app.post('/admin/test-order-email', requireAuth, requireSuperAdmin, async (c) =>
 /** GET /admin/order-notify-emails — Superadmin list of order alert recipients */
 app.get('/admin/order-notify-emails', requireAuth, requireSuperAdmin, async (c) => {
   const conn = getDb(c.env);
+  const readEnv = (key) => c.env?.[key] || (typeof process !== 'undefined' && process.env?.[key]) || '';
+  const smtpConfigured = Boolean(readEnv('SMTP_USER') && String(readEnv('SMTP_PASS') || '').replace(/\s+/g, ''));
   try {
     await ensureOrderNotifyEmailsTable(conn);
     // Seed from env if empty so UI shows current production recipients
@@ -6125,9 +6316,49 @@ app.get('/admin/order-notify-emails', requireAuth, requireSuperAdmin, async (c) 
     const rows = await conn.execute(
       'SELECT id, email, label, created_at FROM order_notify_emails ORDER BY id ASC'
     );
-    return c.json({ data: rows || [] });
+    return c.json({ data: rows || [], smtp_configured: smtpConfigured });
   } catch (err) {
-    return c.json({ error: err.message || 'Failed to load recipients', data: [] }, 500);
+    return c.json({ error: err.message || 'Failed to load recipients', data: [], smtp_configured: smtpConfigured }, 500);
+  }
+});
+
+/** POST /admin/order-notify-emails/test — send a live test alert to all configured admin recipients */
+app.post('/admin/order-notify-emails/test', requireAuth, requireSuperAdmin, async (c) => {
+  const readEnv = (key) => c.env?.[key] || (typeof process !== 'undefined' && process.env?.[key]) || '';
+  const smtpUser = readEnv('SMTP_USER');
+  const smtpPass = String(readEnv('SMTP_PASS')).replace(/\s+/g, '');
+  if (!smtpUser || !smtpPass) {
+    return c.json({ error: 'SMTP_USER or SMTP_PASS is not configured on the server environment.' }, 400);
+  }
+  const conn = getDb(c.env);
+  try {
+    const recipients = await resolveOrderNotifyEmails(c.env, conn);
+    if (!recipients.length) {
+      return c.json({ error: 'No admin notification recipients configured.' }, 400);
+    }
+    const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
+    const from = `${fromName} <${smtpUser}>`;
+    const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+    const nowStr = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' });
+    const { sent, failed } = await deliverSmtpMailEach(
+      readEnv,
+      smtpUser,
+      smtpPass,
+      {
+        from,
+        replyTo,
+        subject: `Big Bazar — Test Admin Order Alert (${nowStr})`,
+        html: `<p>This is a live test order notification from <strong>Big Bazar Admin Panel</strong> sent at ${escapeEmailHtml(nowStr)} (Asia/Dhaka).</p><p>Configured recipients: ${recipients.map(escapeEmailHtml).join(', ')}</p>`,
+        text: `Big Bazar — Test Admin Order Alert (${nowStr})\nRecipients: ${recipients.join(', ')}`,
+      },
+      recipients
+    );
+    if (!sent.length) {
+      return c.json({ error: `SMTP delivery failed for all recipients: ${failed.join(', ')}`, sent, failed }, 502);
+    }
+    return c.json({ success: true, sent, failed });
+  } catch (err) {
+    return c.json({ error: err?.message || 'Failed to send test alert email' }, 500);
   }
 });
 

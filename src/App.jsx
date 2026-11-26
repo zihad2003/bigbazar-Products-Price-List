@@ -1,5 +1,6 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate, useNavigationType, Link } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { CartProvider } from './contexts/CartContext';
 import { AuthProvider } from './contexts/AuthContext';
@@ -223,7 +224,7 @@ function PublicLayout() {
           ) : isConfirmationPage ? (
             <OrderConfirmation />
           ) : isProductPage ? (
-            <ProductDetails />
+            <ProductDetails hasOpenModal={isCartOpen || isAuthOpen || isCategoryOpen} />
           ) : isProductsPage ? (
             <Products />
           ) : isAccountPage ? (
@@ -282,6 +283,7 @@ function App() {
         <ThemeProvider>
           <CartProvider>
             <AuthProvider>
+              <MotionConfig reducedMotion="user">
               <Router>
                 <ScrollToTop />
                 <Suspense fallback={<PageLoadingFallback />}>
@@ -307,6 +309,7 @@ function App() {
                   </Routes>
                 </Suspense>
               </Router>
+              </MotionConfig>
             </AuthProvider>
           </CartProvider>
         </ThemeProvider>

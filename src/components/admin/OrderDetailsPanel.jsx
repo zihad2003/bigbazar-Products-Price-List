@@ -13,6 +13,7 @@ import {
 import { productPhotosPreferColor } from '../../utils/productImage';
 import { splitOrderAddress } from '../../data/bdLocations';
 import { downloadOrderReceiptImage } from '../../utils/receiptGenerator';
+import { toWhatsAppUrl, formatBdPhoneIntl, isValidBdPhone } from '../../utils/phone';
 
 const IGNORE_VISITOR_IPS = new Set(['5.90.143.78']);
 
@@ -432,6 +433,8 @@ export default function OrderDetailsPanel({
   const [photo, setPhoto] = useState(null);
   const [contactBusy, setContactBusy] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [waModalOpen, setWaModalOpen] = useState(false);
+  const [waDraft, setWaDraft] = useState('');
 
   useEffect(() => {
     if (!order) return;
@@ -546,7 +549,43 @@ export default function OrderDetailsPanel({
 
   const contacted = isOrderContacted(order);
   const nearArea = orderNearArea(order);
-  const canDownloadReceipt = ['Confirmed', 'Shipped', 'Delivered'].includes(order.status);
+  const canDownloadReceipt = !['Cancelled', 'Canceled', 'Deleted'].includes(order.status);
+  const buyerWaUrl = toWhatsAppUrl(order.customer_phone);
+  const recipientWaUrl = toWhatsAppUrl(order.recipient_phone);
+
+  const buildWaConfirmationMessage = () => {
+    const productLines = items.map((item, idx) => {
+      const variant = [item.color || (idx === 0 ? order.color : null), item.size || (idx === 0 ? order.size : null)]
+        .filter(Boolean)
+        .join(', ');
+      return `• ${item.name}${variant ? ` (${variant})` : ''} × ${item.qty || 1}`;
+    });
+    const addrText = [addressParts.street, addressParts.selected].filter(Boolean).join(', ') || order.customer_address || '—';
+    const statusLabel = order.status || 'Confirmed';
+    return [
+      `আসসালামু আলাইকুম ${order.customer_name || 'প্রিয় গ্রাহক'},`,
+      `*Big Bazar Baraiyarhat* থেকে আপনার অর্ডারটি কনফার্ম করা হয়েছে।`,
+      ``,
+      `*অর্ডার আইডি:* #${ref}`,
+      `*স্ট্যাটাস:* ${statusLabel}`,
+      `*পণ্যসমূহ:*`,
+      ...productLines,
+      ``,
+      `*মোট মূল্য:* ৳${Math.round(total).toLocaleString('en-US')}`,
+      shownAdvance > 0 && !refunded ? `*অগ্রিম পরিশোধিত:* ৳${Math.round(shownAdvance).toLocaleString('en-US')}` : null,
+      shownAdvance > 0 && !refunded ? `*ডেলিভারির সময় বাকি:* ৳${Math.round(due).toLocaleString('en-US')}` : null,
+      `*ডেলিভারি ঠিকানা:* ${addrText}`,
+      ``,
+      order.track_code ? `ট্র্যাক কোড: ${order.track_code}` : null,
+      `যেকোনো প্রয়োজনে কল করুন: 01857045449`,
+      `ধন্যবাদ!`,
+    ].filter((line) => line !== null).join('\n');
+  };
+
+  const openWaConfirmModal = () => {
+    setWaDraft(buildWaConfirmationMessage());
+    setWaModalOpen(true);
+  };
 
   const handleDownloadReceipt = async () => {
     if (!order || receiptBusy || !canDownloadReceipt) return;
@@ -701,7 +740,7 @@ export default function OrderDetailsPanel({
             title={
               canDownloadReceipt
                 ? 'Download standard order receipt image (PNG)'
-                : 'Confirm order first to download receipt'
+                : 'Receipt unavailable for cancelled orders'
             }
             className={`h-9 px-3 rounded-lg text-[11px] font-medium border transition-colors flex items-center gap-1.5 ${
               canDownloadReceipt
@@ -711,6 +750,20 @@ export default function OrderDetailsPanel({
           >
             <Receipt size={13} />
             {receiptBusy ? 'Saving…' : 'Receipt'}
+          </button>
+          <button
+            type="button"
+            disabled={!buyerWaUrl}
+            onClick={openWaConfirmModal}
+            title={buyerWaUrl ? 'Review & send confirmation via WhatsApp' : 'Valid Bangladesh phone required for WhatsApp'}
+            className={`h-9 px-3 rounded-lg text-[11px] font-medium border transition-colors flex items-center gap-1.5 ${
+              buyerWaUrl
+                ? 'bg-green-500/15 text-green-300 border-green-500/30 hover:bg-green-600 hover:text-white'
+                : 'bg-white/5 text-zinc-500 border-white/10 cursor-not-allowed opacity-60'
+            }`}
+          >
+            <MessageSquare size={13} />
+            WA Confirm
           </button>
           <button
             type="button"
@@ -762,7 +815,11 @@ export default function OrderDetailsPanel({
                 {order.customer_phone && (
                   <div className="flex gap-1">
                     <a href={`tel:${order.customer_phone}`} className="w-8 h-8 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/20 flex items-center justify-center" title="Call buyer"><Phone size={12} /></a>
-                    <a href={`https://wa.me/${String(order.customer_phone).replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="w-8 h-8 rounded-md bg-green-500/15 text-green-400 border border-green-500/20 flex items-center justify-center" title="WhatsApp buyer"><MessageSquare size={12} /></a>
+                    {buyerWaUrl ? (
+                      <a href={buyerWaUrl} target="_blank" rel="noreferrer" className="w-8 h-8 rounded-md bg-green-500/15 text-green-400 border border-green-500/20 flex items-center justify-center" title={`WhatsApp ${formatBdPhoneIntl(order.customer_phone)}`}><MessageSquare size={12} /></a>
+                    ) : (
+                      <span className="w-8 h-8 rounded-md bg-white/5 text-zinc-600 border border-white/10 flex items-center justify-center cursor-not-allowed" title="Invalid Bangladesh phone for WhatsApp"><MessageSquare size={12} /></span>
+                    )}
                   </div>
                 )}
               </div>
@@ -806,7 +863,11 @@ export default function OrderDetailsPanel({
                   {order.recipient_phone && (
                     <div className="flex gap-1">
                       <a href={`tel:${order.recipient_phone}`} className="w-8 h-8 rounded-md bg-blue-500/15 text-blue-400 border border-blue-500/20 flex items-center justify-center" title="Call recipient"><Phone size={12} /></a>
-                      <a href={`https://wa.me/${String(order.recipient_phone).replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="w-8 h-8 rounded-md bg-green-500/15 text-green-400 border border-green-500/20 flex items-center justify-center" title="WhatsApp recipient"><MessageSquare size={12} /></a>
+                      {recipientWaUrl ? (
+                        <a href={recipientWaUrl} target="_blank" rel="noreferrer" className="w-8 h-8 rounded-md bg-green-500/15 text-green-400 border border-green-500/20 flex items-center justify-center" title={`WhatsApp ${formatBdPhoneIntl(order.recipient_phone)}`}><MessageSquare size={12} /></a>
+                      ) : (
+                        <span className="w-8 h-8 rounded-md bg-white/5 text-zinc-600 border border-white/10 flex items-center justify-center cursor-not-allowed" title="Invalid Bangladesh phone for WhatsApp"><MessageSquare size={12} /></span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1157,6 +1218,97 @@ export default function OrderDetailsPanel({
                 </button>
               </div>
             )}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {waModalOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[3100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setWaModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-[#121215] border border-white/15 p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h4 className="text-base font-semibold text-white flex items-center gap-2">
+                  <MessageSquare size={16} className="text-green-400" />
+                  WhatsApp Order Confirmation
+                </h4>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  To: <span className="text-white font-semibold">{formatBdPhoneIntl(order.customer_phone)}</span>
+                  {!isValidBdPhone(order.customer_phone) && (
+                    <span className="ml-2 text-red-400 font-semibold">(Invalid BD phone)</span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWaModalOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1.5">
+                Review or edit message before opening WhatsApp
+              </label>
+              <textarea
+                rows={10}
+                value={waDraft}
+                onChange={(e) => setWaDraft(e.target.value)}
+                className="w-full rounded-xl bg-black border border-white/15 p-3 text-xs text-zinc-100 leading-relaxed outline-none focus:border-green-500/60"
+              />
+            </div>
+
+            <p className="text-[11px] text-zinc-500">
+              Clicking &ldquo;Open WhatsApp&rdquo; launches WhatsApp with this message pre-filled so you can review and send it manually. You can also download the receipt image to attach in the chat.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setWaModalOpen(false)}
+                className="h-10 px-4 rounded-xl text-xs font-semibold text-zinc-400 bg-white/5 hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              {canDownloadReceipt && (
+                <button
+                  type="button"
+                  disabled={receiptBusy}
+                  onClick={handleDownloadReceipt}
+                  className="h-10 px-4 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white inline-flex items-center gap-1.5"
+                >
+                  <Receipt size={14} />
+                  {receiptBusy ? 'Saving…' : 'Download Receipt'}
+                </button>
+              )}
+              {toWhatsAppUrl(order.customer_phone, waDraft) ? (
+                <a
+                  href={toWhatsAppUrl(order.customer_phone, waDraft)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="h-10 px-4 rounded-xl text-xs font-semibold bg-green-600 hover:bg-green-500 text-white inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink size={14} />
+                  Open WhatsApp
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="h-10 px-4 rounded-xl text-xs font-semibold bg-white/5 text-zinc-500 cursor-not-allowed"
+                >
+                  Invalid Phone
+                </button>
+              )}
+            </div>
           </div>
         </div>,
         document.body

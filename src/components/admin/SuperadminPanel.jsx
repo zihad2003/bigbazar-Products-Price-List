@@ -12,6 +12,8 @@ export default function SuperadminPanel() {
 
   const [notifyEmails, setNotifyEmails] = useState([]);
   const [notifyLoading, setNotifyLoading] = useState(true);
+  const [smtpConfigured, setSmtpConfigured] = useState(true);
+  const [testBusy, setTestBusy] = useState(false);
   const [notifyEmail, setNotifyEmail] = useState('');
   const [notifyLabel, setNotifyLabel] = useState('');
   const [notifySubmitting, setNotifySubmitting] = useState(false);
@@ -51,6 +53,9 @@ export default function SuperadminPanel() {
       const data = await res.json();
       if (res.ok) {
         setNotifyEmails(data.data || []);
+        if (typeof data.smtp_configured === 'boolean') {
+          setSmtpConfigured(data.smtp_configured);
+        }
       } else {
         showFlash('err', data.error || 'Failed to load order notify list');
       }
@@ -196,6 +201,34 @@ export default function SuperadminPanel() {
     }
   };
 
+  const handleSendTestAlert = async () => {
+    if (testBusy) return;
+    setTestBusy(true);
+    const token = getToken();
+    try {
+      const res = await fetch(`${API_URL}/api/admin/order-notify-emails/test`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const sentCount = Array.isArray(data.sent) ? data.sent.length : 0;
+        const failedList = Array.isArray(data.failed) ? data.failed : [];
+        if (failedList.length) {
+          showFlash('err', `Sent to ${sentCount} recipient(s), failed for: ${failedList.join(', ')}`);
+        } else {
+          showFlash('ok', `Test alert sent to all ${sentCount} recipient(s).`);
+        }
+      } else {
+        showFlash('err', data.error || 'Failed to send test alert');
+      }
+    } catch (_) {
+      showFlash('err', 'Network error while sending test alert');
+    } finally {
+      setTestBusy(false);
+    }
+  };
+
   const notifySet = new Set(notifyEmails.map((r) => String(r.email || '').toLowerCase()));
 
   return (
@@ -226,16 +259,30 @@ export default function SuperadminPanel() {
 
       {/* Order place email recipients */}
       <div className="bg-[#121215] border border-white/10 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-white/10 flex items-start gap-2.5">
-          <Bell size={16} className="text-[#ce112d] mt-0.5 shrink-0" />
-          <div>
-            <h3 className="text-sm font-semibold text-white">Order place email alerts</h3>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
-              When a customer places an order, SMTP alerts go only to emails on this list.
-              Add any admin (or staff) email you want notified.
-            </p>
+        <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Bell size={16} className="text-[#ce112d] mt-0.5 shrink-0" />
+            <div>
+              <h3 className="text-sm font-semibold text-white">Order place email alerts</h3>
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                When a customer places an order, SMTP alerts go to all emails on this list.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            disabled={testBusy || notifyEmails.length === 0}
+            onClick={handleSendTestAlert}
+            className="h-8 px-3 rounded-lg text-[11px] font-semibold border border-white/15 bg-white/5 hover:bg-white/10 text-zinc-200 disabled:opacity-40 shrink-0 transition-colors"
+          >
+            {testBusy ? 'Sending...' : 'Send Test Alert'}
+          </button>
         </div>
+        {!smtpConfigured && (
+          <div className="mx-4 mt-3 rounded-lg px-3 py-2 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-300">
+            <strong>SMTP not configured on server:</strong> Set <code>SMTP_USER</code> and <code>SMTP_PASS</code> environment variables on the backend host for order emails to be delivered.
+          </div>
+        )}
         <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3">
           <form onSubmit={handleAddNotifyEmail} className="md:col-span-1 space-y-3">
             <div>

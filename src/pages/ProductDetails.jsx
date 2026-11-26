@@ -17,7 +17,7 @@ import Reveal from '../components/Reveal';
 import { buildProductSeo, applyDocumentSeo } from '../utils/productSeo';
 import { bnFont } from '../components/EditorialShell';
 
-export default function ProductDetails() {
+export default function ProductDetails({ hasOpenModal = false }) {
     const { productId } = useParams();
     const navigate = useNavigate();
     const { t, language } = useLanguage();
@@ -233,14 +233,58 @@ export default function ProductDetails() {
         return idx >= 0 ? idx : 0;
     }, [selectedColorObj, images]);
 
-    // Active size options based on selected color or fallback to available_sizes
+    // Master stable size list — always rendered in the same order regardless of color.
+    // Derived once from the union of all colors' sizes (preserving first-seen order)
+    // then from product.available_sizes. This prevents sizes from reordering when color changes.
+    const masterSizes = React.useMemo(() => {
+        if (!product) return [];
+        const seen = new Set();
+        const list = [];
+        // Collect from every color's sizes first (union, ordered by first appearance)
+        if (Array.isArray(product.available_colors)) {
+            for (const c of product.available_colors) {
+                if (c && Array.isArray(c.sizes)) {
+                    for (const s of c.sizes) {
+                        const name = typeof s === 'object' ? s.name : s;
+                        if (name && !seen.has(name)) { seen.add(name); list.push(s); }
+                    }
+                }
+            }
+        }
+        // Then from product.available_sizes (global fallback)
+        for (const s of (product.available_sizes || [])) {
+            const name = typeof s === 'object' ? s.name : s;
+            if (name && !seen.has(name)) { seen.add(name); list.push(s); }
+        }
+        return list;
+    }, [product]);
+
+    // Active size options: same ORDER as masterSizes, but availability reflects selected color.
+    // If a color has its own sizes array, use its is_available/stock flags;
+    // otherwise fall back to the master entry's flags.
     const activeSizes = React.useMemo(() => {
         if (!product) return [];
-        if (selectedColorObj && Array.isArray(selectedColorObj.sizes) && selectedColorObj.sizes.length > 0) {
-            return selectedColorObj.sizes;
+        const colorSizes = selectedColorObj && Array.isArray(selectedColorObj.sizes) && selectedColorObj.sizes.length > 0
+            ? selectedColorObj.sizes
+            : null;
+        if (!colorSizes) {
+            // No per-color sizes — use master (global available_sizes or union)
+            return masterSizes.length > 0 ? masterSizes : (product.available_sizes || []);
         }
-        return product.available_sizes || [];
-    }, [product, selectedColorObj]);
+        // Map master order onto color-specific availability flags
+        const colorMap = new Map();
+        for (const s of colorSizes) {
+            const name = typeof s === 'object' ? s.name : s;
+            if (name) colorMap.set(name, s);
+        }
+        // Return in masterSizes order; only include sizes that exist in this color's list
+        return masterSizes
+            .map(masterEntry => {
+                const name = typeof masterEntry === 'object' ? masterEntry.name : masterEntry;
+                return colorMap.get(name) || null;
+            })
+            .filter(Boolean);
+    }, [product, selectedColorObj, masterSizes]);
 
     // True only when at least one size in activeSizes has positive stock configured.
     // Prevents Admin.jsx default `stock: 0` checkboxes from disabling all sizes.
@@ -728,33 +772,68 @@ export default function ProductDetails() {
                                 {/* Action Buttons - Primary vs Secondary distinction */}
                                 <div ref={mainActionsRef} className="space-y-3">
                                     <div className="flex flex-col sm:flex-row gap-3">
-                                        <button
+                                        <motion.button
+                                            type="button"
                                             onClick={handleMainOrder}
                                             disabled={!canProceed()}
-                                            className={`flex-1 py-4 font-bold rounded-xl transition-all text-center ${
+                                            whileHover={canProceed() ? { y: -1 } : undefined}
+                                            whileTap={canProceed() ? { scale: 0.97 } : undefined}
+                                            transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                                            className={`flex-1 py-4 font-bold rounded-xl transition-colors duration-200 text-center ${
                                                 language === 'en' ? 'uppercase tracking-[0.2em] text-[11px] font-black' : 'text-xs md:text-sm tracking-wide'
                                             } ${canProceed()
-                                                    ? 'bg-[#ce112d] text-white shadow-xl shadow-red-900/30 hover:bg-[#b00e26] active:scale-95'
+                                                    ? 'bg-[#ce112d] text-white shadow-xl shadow-red-900/25 hover:bg-[#b00e26] hover:shadow-[0_14px_30px_rgba(206,17,45,0.32)]'
                                                     : 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
                                                 }`}
                                         >
                                             {language === 'bn' ? 'অর্ডার করুন' : 'Order Now'}
-                                        </button>
-                                        <button
+                                        </motion.button>
+                                        <motion.button
+                                            type="button"
                                             onClick={handleAddToCart}
                                             disabled={!canProceed()}
-                                            className={`sm:w-44 py-4 border-2 font-bold rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2 ${
+                                            whileHover={canProceed() ? { y: -1 } : undefined}
+                                            whileTap={canProceed() ? { scale: 0.96 } : undefined}
+                                            transition={{ type: 'spring', stiffness: 450, damping: 28 }}
+                                            className={`sm:w-44 py-4 border-2 font-bold rounded-xl transition-colors duration-200 flex items-center justify-center gap-2 ${
                                                 language === 'en' ? 'uppercase tracking-[0.2em] text-[11px] font-black' : 'text-xs md:text-sm tracking-wide'
-                                            } ${isInCart
-                                                    ? 'bg-neutral-100 border-neutral-100 text-[#ce112d]'
-                                                    : canProceed()
-                                                        ? 'border-neutral-900 text-neutral-900 hover:bg-neutral-50'
-                                                        : 'border-neutral-200 text-neutral-400 cursor-not-allowed'
+                                            } ${showCartSuccess
+                                                    ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
+                                                    : isInCart
+                                                        ? 'bg-neutral-100 border-neutral-100 text-[#ce112d]'
+                                                        : canProceed()
+                                                            ? 'border-neutral-900 text-neutral-900 hover:bg-neutral-50'
+                                                            : 'border-neutral-200 text-neutral-400 cursor-not-allowed'
                                                 }`}
                                         >
-                                            {isInCart ? <Check size={15} /> : <ShoppingCart size={15} />}
-                                            {isInCart ? (language === 'bn' ? 'ব্যাগে আছে' : 'In Bag') : (language === 'bn' ? 'ব্যাগে যোগ করুন' : 'Add to Bag')}
-                                        </button>
+                                            <AnimatePresence mode="wait" initial={false}>
+                                                {showCartSuccess ? (
+                                                    <motion.span
+                                                        key="added"
+                                                        initial={{ scale: 0.75, opacity: 0 }}
+                                                        animate={{ scale: 1, opacity: 1 }}
+                                                        exit={{ scale: 0.75, opacity: 0 }}
+                                                        transition={{ duration: 0.16 }}
+                                                        className="inline-flex items-center gap-1.5"
+                                                    >
+                                                        <Check size={16} strokeWidth={2.75} />
+                                                        <span>{language === 'bn' ? 'যোগ হয়েছে' : 'Added!'}</span>
+                                                    </motion.span>
+                                                ) : (
+                                                    <motion.span
+                                                        key={isInCart ? 'in-bag' : 'add'}
+                                                        initial={{ opacity: 0 }}
+                                                        animate={{ opacity: 1 }}
+                                                        exit={{ opacity: 0 }}
+                                                        transition={{ duration: 0.14 }}
+                                                        className="inline-flex items-center gap-2"
+                                                    >
+                                                        {isInCart ? <Check size={15} /> : <ShoppingCart size={15} />}
+                                                        <span>{isInCart ? (language === 'bn' ? 'ব্যাগে আছে' : 'In Bag') : (language === 'bn' ? 'ব্যাগে যোগ করুন' : 'Add to Bag')}</span>
+                                                    </motion.span>
+                                                )}
+                                            </AnimatePresence>
+                                        </motion.button>
                                     </div>
                                 </div>
 
@@ -833,13 +912,13 @@ export default function ProductDetails() {
             <AlertModal isOpen={showAlert} onClose={() => setShowAlert(false)} type="success" title="Copied!" message="Link copied to clipboard!" />
 
             <AnimatePresence>
-                {showCartSuccess && (
+                {showCartSuccess && !hasOpenModal && !showMessengerModal && (
                     <motion.div
-                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                        initial={{ opacity: 0, y: 16, scale: 0.96 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 20, scale: 0.95 }}
-                        transition={{ duration: 0.25, ease: 'easeOut' }}
-                        className="fixed bottom-[176px] right-3 sm:bottom-6 sm:right-6 z-[1010] bg-white/95 backdrop-blur-xl border border-zinc-200 shadow-2xl rounded-2xl p-2.5 sm:p-3 flex items-center justify-between gap-2.5 text-zinc-900 max-w-[290px] sm:max-w-sm"
+                        exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                        transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                        className="fixed bottom-[124px] right-3 sm:bottom-24 sm:right-6 z-[995] bg-white/95 backdrop-blur-xl border border-zinc-200 shadow-2xl rounded-2xl p-2.5 sm:p-3 flex items-center justify-between gap-2.5 text-zinc-900 max-w-[290px] sm:max-w-sm"
                     >
                         <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-9 h-10 bg-slate-100 rounded-xl overflow-hidden shrink-0 border border-zinc-200 relative">
@@ -941,13 +1020,13 @@ export default function ProductDetails() {
 
             {/* Mobile Floating Sticky Quick-Order Bar - Compact with Thumbnail Floating above Chat Widget */}
             <AnimatePresence>
-                {showStickyBar && !loading && product && (
+                {showStickyBar && !loading && product && !hasOpenModal && !showCartSuccess && !showMessengerModal && (
                     <motion.div
                         initial={{ opacity: 0, y: 20, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 20, scale: 0.95 }}
                         transition={{ duration: 0.25, ease: 'easeOut' }}
-                        className="lg:hidden fixed bottom-[176px] right-3 z-[1010] bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-2xl p-2 shadow-xl flex items-center gap-2.5 text-zinc-900 max-w-[calc(100vw-7.5rem)]"
+                        className="lg:hidden fixed bottom-[176px] right-3 z-[990] bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-2xl p-2 shadow-xl flex items-center gap-2.5 text-zinc-900 max-w-[calc(100vw-7.5rem)]"
                     >
                         <div className="w-10 h-11 bg-slate-100 rounded-xl overflow-hidden shrink-0 border border-zinc-200">
                             <img

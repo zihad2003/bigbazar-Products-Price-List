@@ -327,9 +327,9 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
       <AlertModal isOpen={showAlert} onClose={() => setShowAlert(false)} type="success" title="Copied!" message="Link copied to clipboard!" />
       
       <AnimatePresence>
-        {showCartSuccess && (
+        {showCartSuccess && !showDeliveryModal && !showAlert && (
           <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 50 }}
-            className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[2000] bg-zinc-950 text-white px-8 py-4 rounded-[30px] flex items-center gap-4 shadow-2xl"
+            className="fixed bottom-10 left-1/2 -translate-x-1/2 z-[1210] bg-zinc-950 text-white px-8 py-4 rounded-[30px] flex items-center gap-4 shadow-2xl"
           >
             <Check size={18} strokeWidth={3} className="text-green-400" />
             <span className="text-[11px] font-black uppercase tracking-widest">{language === 'bn' ? 'ব্যাগে যোগ করা হয়েছে' : 'Added to bag!'}</span>
