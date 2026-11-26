@@ -118,14 +118,15 @@ function formatTaka(amount) {
 }
 
 /**
- * Generates and downloads a standard PNG receipt for an order.
+ * Generates a standard PNG receipt on an HTML5 Canvas.
+ * Returns { dataUrl, blob, filename } so callers can preview, share, or download.
  *
  * @param {Object} params
  * @param {Object} params.order - Raw order object
  * @param {Array} params.items - Array of { name, color, size, sku, qty, serialNo, imageUrl }
  * @param {Object} params.summary - { ref, dateStr, trackCode, status, customerName, customerPhone, customerEmail, isGift, recipientName, recipientPhone, deliveryArea, upazila, address, paymentLabel, paymentValue, subtotal, deliveryCharge, total, advancePaid, dueAmount, refunded, note }
  */
-export async function downloadOrderReceiptImage({ order, items = [], summary = {} }) {
+export async function generateOrderReceiptImage({ order, items = [], summary = {} }) {
   const scale = 2; // 2x Retina sharpness
   const W = 820;
   const PAD = 36;
@@ -583,10 +584,19 @@ export async function downloadOrderReceiptImage({ order, items = [], summary = {
   ctx.font = `500 11.5px ${FONT}`;
   ctx.fillText('Track your order anytime at onlinebigbazar.com/track-order', W / 2, y + 46);
 
-  // Trigger download
   const dataUrl = canvas.toDataURL('image/png');
+  const filename = `BigBazar-Receipt-${summary.ref || 'Order'}.png`;
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  return { dataUrl, blob, filename };
+}
+
+/**
+ * Generates and immediately downloads a standard PNG receipt for an order.
+ */
+export async function downloadOrderReceiptImage(params) {
+  const { dataUrl, filename } = await generateOrderReceiptImage(params);
   const link = document.createElement('a');
-  link.download = `BigBazar-Receipt-${summary.ref || 'Order'}.png`;
+  link.download = filename;
   link.href = dataUrl;
   document.body.appendChild(link);
   link.click();

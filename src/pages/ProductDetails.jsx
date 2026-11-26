@@ -277,13 +277,14 @@ export default function ProductDetails({ hasOpenModal = false }) {
             const name = typeof s === 'object' ? s.name : s;
             if (name) colorMap.set(name, s);
         }
-        // Return in masterSizes order; only include sizes that exist in this color's list
-        return masterSizes
-            .map(masterEntry => {
-                const name = typeof masterEntry === 'object' ? masterEntry.name : masterEntry;
-                return colorMap.get(name) || null;
-            })
-            .filter(Boolean);
+        // Return in masterSizes order; sizes absent from this color's list stay in place as unavailable
+        return masterSizes.map(masterEntry => {
+            const name = typeof masterEntry === 'object' ? masterEntry.name : masterEntry;
+            if (colorMap.has(name)) return colorMap.get(name);
+            return typeof masterEntry === 'object'
+                ? { ...masterEntry, is_available: false, stock: 0 }
+                : { name: masterEntry, is_available: false, stock: 0 };
+        });
     }, [product, selectedColorObj, masterSizes]);
 
     // True only when at least one size in activeSizes has positive stock configured.

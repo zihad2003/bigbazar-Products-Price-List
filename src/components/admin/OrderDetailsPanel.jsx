@@ -12,7 +12,7 @@ import {
 } from '../../utils/orderMoney';
 import { productPhotosPreferColor } from '../../utils/productImage';
 import { splitOrderAddress } from '../../data/bdLocations';
-import { downloadOrderReceiptImage } from '../../utils/receiptGenerator';
+import { generateOrderReceiptImage } from '../../utils/receiptGenerator';
 import { toWhatsAppUrl, formatBdPhoneIntl, isValidBdPhone } from '../../utils/phone';
 
 const IGNORE_VISITOR_IPS = new Set(['5.90.143.78']);
@@ -433,6 +433,7 @@ export default function OrderDetailsPanel({
   const [photo, setPhoto] = useState(null);
   const [contactBusy, setContactBusy] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState(null);
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [waDraft, setWaDraft] = useState('');
 
@@ -587,68 +588,106 @@ export default function OrderDetailsPanel({
     setWaModalOpen(true);
   };
 
-  const handleDownloadReceipt = async () => {
+  const buildReceiptPayload = () => {
+    const isGift = order.is_gift === true || order.is_gift === 1 || order.is_gift === '1';
+    const receiptItems = items.map((item, idx) => {
+      const p = findProduct(item, idx);
+      const orderedColor = item.color || (idx === 0 ? order.color : null);
+      const photos = productPhotosPreferColor(p, orderedColor);
+      const imageUrl = photos[0] ? getOptimizedUrl(photos[0], mediaSizes.thumbnail) : null;
+      return {
+        name: item.name,
+        color: orderedColor || null,
+        size: item.size || (idx === 0 ? order.size : null) || null,
+        sku: item.sku || null,
+        qty: item.qty || 1,
+        serialNo: p?.serial_no || null,
+        imageUrl,
+      };
+    });
+
+    const dateStr = order.created_at
+      ? new Date(order.created_at).toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        })
+      : '—';
+
+    return {
+      order,
+      items: receiptItems,
+      summary: {
+        ref,
+        dateStr,
+        trackCode: order.track_code || null,
+        status: order.status || 'Confirmed',
+        customerName: order.customer_name || 'Guest Customer',
+        customerPhone: order.customer_phone || '—',
+        customerEmail: order.customer_email || null,
+        isGift,
+        recipientName: order.recipient_name || null,
+        recipientPhone: order.recipient_phone || null,
+        deliveryArea: order.delivery_area || 'outside',
+        upazila: addressParts.selected || null,
+        address: addressParts.street || order.customer_address || '—',
+        paymentLabel: pay.label,
+        paymentValue: pay.value,
+        subtotal: Number(order.product_price || 0),
+        deliveryCharge: parseFloat(order.delivery_charge) || 0,
+        total,
+        advancePaid: shownAdvance,
+        dueAmount: refunded ? shownAdvance : due,
+        refunded,
+        note: noteText || null,
+      },
+    };
+  };
+
+  const handleOpenReceiptPreview = async () => {
     if (!order || receiptBusy || !canDownloadReceipt) return;
     setReceiptBusy(true);
     try {
-      const isGift = order.is_gift === true || order.is_gift === 1 || order.is_gift === '1';
-      const receiptItems = items.map((item, idx) => {
-        const p = findProduct(item, idx);
-        const orderedColor = item.color || (idx === 0 ? order.color : null);
-        const photos = productPhotosPreferColor(p, orderedColor);
-        const imageUrl = photos[0] ? getOptimizedUrl(photos[0], mediaSizes.thumbnail) : null;
-        return {
-          name: item.name,
-          color: orderedColor || null,
-          size: item.size || (idx === 0 ? order.size : null) || null,
-          sku: item.sku || null,
-          qty: item.qty || 1,
-          serialNo: p?.serial_no || null,
-          imageUrl,
-        };
-      });
-
-      const dateStr = order.created_at
-        ? new Date(order.created_at).toLocaleDateString('en-GB', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-          })
-        : '—';
-
-      await downloadOrderReceiptImage({
-        order,
-        items: receiptItems,
-        summary: {
-          ref,
-          dateStr,
-          trackCode: order.track_code || null,
-          status: order.status || 'Confirmed',
-          customerName: order.customer_name || 'Guest Customer',
-          customerPhone: order.customer_phone || '—',
-          customerEmail: order.customer_email || null,
-          isGift,
-          recipientName: order.recipient_name || null,
-          recipientPhone: order.recipient_phone || null,
-          deliveryArea: order.delivery_area || 'outside',
-          upazila: addressParts.selected || null,
-          address: addressParts.street || order.customer_address || '—',
-          paymentLabel: pay.label,
-          paymentValue: pay.value,
-          subtotal: Number(order.product_price || 0),
-          deliveryCharge: parseFloat(order.delivery_charge) || 0,
-          total,
-          advancePaid: shownAdvance,
-          dueAmount: refunded ? shownAdvance : due,
-          refunded,
-          note: noteText || null,
-        },
-      });
+      const generated = await generateOrderReceiptImage(buildReceiptPayload());
+      setReceiptPreview(generated);
     } catch (err) {
-      console.error('Receipt download failed:', err);
+      console.error('Receipt generation failed:', err);
     } finally {
       setReceiptBusy(false);
     }
+  };
+
+  const triggerReceiptDownload = (preview = receiptPreview) => {
+    if (!preview?.dataUrl) return;
+    const link = document.createElement('a');
+    link.download = preview.filename || `BigBazar-Receipt-${ref}.png`;
+    link.href = preview.dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleShareReceiptWhatsApp = async () => {
+    if (!receiptPreview) return;
+    const msg = waDraft || buildWaConfirmationMessage();
+    if (receiptPreview.blob && typeof navigator !== 'undefined' && navigator.share && navigator.canShare) {
+      try {
+        const file = new File([receiptPreview.blob], receiptPreview.filename || `BigBazar-Receipt-${ref}.png`, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: `Big Bazar Receipt #${ref}`,
+            text: msg,
+          });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    triggerReceiptDownload(receiptPreview);
+    const url = toWhatsAppUrl(order.customer_phone, msg);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const toggleContacted = async () => {
@@ -736,10 +775,10 @@ export default function OrderDetailsPanel({
           <button
             type="button"
             disabled={!canDownloadReceipt || receiptBusy}
-            onClick={handleDownloadReceipt}
+            onClick={handleOpenReceiptPreview}
             title={
               canDownloadReceipt
-                ? 'Download standard order receipt image (PNG)'
+                ? 'Preview, download or share order receipt image (PNG)'
                 : 'Receipt unavailable for cancelled orders'
             }
             className={`h-9 px-3 rounded-lg text-[11px] font-medium border transition-colors flex items-center gap-1.5 ${
@@ -749,7 +788,7 @@ export default function OrderDetailsPanel({
             }`}
           >
             <Receipt size={13} />
-            {receiptBusy ? 'Saving…' : 'Receipt'}
+            {receiptBusy ? 'Loading…' : 'Receipt'}
           </button>
           <button
             type="button"
@@ -1282,11 +1321,11 @@ export default function OrderDetailsPanel({
                 <button
                   type="button"
                   disabled={receiptBusy}
-                  onClick={handleDownloadReceipt}
+                  onClick={handleOpenReceiptPreview}
                   className="h-10 px-4 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white inline-flex items-center gap-1.5"
                 >
                   <Receipt size={14} />
-                  {receiptBusy ? 'Saving…' : 'Download Receipt'}
+                  {receiptBusy ? 'Loading…' : 'Preview Receipt'}
                 </button>
               )}
               {toWhatsAppUrl(order.customer_phone, waDraft) ? (
@@ -1306,6 +1345,74 @@ export default function OrderDetailsPanel({
                   className="h-10 px-4 rounded-xl text-xs font-semibold bg-white/5 text-zinc-500 cursor-not-allowed"
                 >
                   Invalid Phone
+                </button>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {receiptPreview && createPortal(
+        <div
+          className="fixed inset-0 z-[3150] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setReceiptPreview(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl bg-[#121215] border border-white/15 p-5 shadow-2xl space-y-4 max-h-[92vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 shrink-0">
+              <div>
+                <h4 className="text-base font-semibold text-white flex items-center gap-2">
+                  <Receipt size={16} className="text-emerald-400" />
+                  Order Receipt Preview #{ref}
+                </h4>
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Review the receipt before downloading or sharing via WhatsApp
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiptPreview(null)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto rounded-xl bg-black/50 border border-white/10 p-3 flex items-center justify-center">
+              <img
+                src={receiptPreview.dataUrl}
+                alt={`Receipt #${ref}`}
+                className="max-w-full max-h-[62vh] object-contain rounded-lg shadow-lg"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setReceiptPreview(null)}
+                className="h-10 px-4 rounded-xl text-xs font-semibold text-zinc-400 bg-white/5 hover:bg-white/10"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerReceiptDownload(receiptPreview)}
+                className="h-10 px-4 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-600 hover:text-white inline-flex items-center gap-1.5"
+              >
+                <Receipt size={14} />
+                Download PNG
+              </button>
+              {buyerWaUrl && (
+                <button
+                  type="button"
+                  onClick={handleShareReceiptWhatsApp}
+                  className="h-10 px-4 rounded-xl text-xs font-semibold bg-green-600 hover:bg-green-500 text-white inline-flex items-center gap-1.5"
+                >
+                  <MessageSquare size={14} />
+                  Share via WhatsApp
                 </button>
               )}
             </div>

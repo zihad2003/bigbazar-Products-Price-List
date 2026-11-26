@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ShoppingBag, Truck, CreditCard, Box, Check, Play, Image as ImageIcon, Share2, Award, Zap, AlertCircle, ShoppingCart, ChevronLeft } from 'lucide-react';
@@ -61,6 +61,70 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isOpen, onClose]);
 
+  // Stable master size list across all colors so switching colors never reorders sizes
+  const selectedColorObj = useMemo(() => {
+    if (!product || !selectedColor || !Array.isArray(product.available_colors)) return null;
+    return product.available_colors.find(c => (typeof c === 'object' ? c.name : c) === selectedColor) || null;
+  }, [product, selectedColor]);
+
+  const masterSizes = useMemo(() => {
+    if (!product) return [];
+    const seen = new Set();
+    const list = [];
+    if (Array.isArray(product.available_colors)) {
+      for (const c of product.available_colors) {
+        if (c && Array.isArray(c.sizes)) {
+          for (const s of c.sizes) {
+            const name = typeof s === 'object' ? s.name : s;
+            if (name && String(name).trim() !== '' && !seen.has(name)) {
+              seen.add(name);
+              list.push(s);
+            }
+          }
+        }
+      }
+    }
+    for (const s of (product.available_sizes || [])) {
+      const name = typeof s === 'object' ? s.name : s;
+      if (name && String(name).trim() !== '' && !seen.has(name)) {
+        seen.add(name);
+        list.push(s);
+      }
+    }
+    return list;
+  }, [product]);
+
+  const activeSizes = useMemo(() => {
+    if (!product) return [];
+    const colorSizes = selectedColorObj && Array.isArray(selectedColorObj.sizes) && selectedColorObj.sizes.length > 0
+      ? selectedColorObj.sizes
+      : null;
+    if (!colorSizes) {
+      return masterSizes.length > 0 ? masterSizes : (product.available_sizes || []);
+    }
+    const colorMap = new Map();
+    for (const s of colorSizes) {
+      const name = typeof s === 'object' ? s.name : s;
+      if (name) colorMap.set(name, s);
+    }
+    return masterSizes.map(masterEntry => {
+      const name = typeof masterEntry === 'object' ? masterEntry.name : masterEntry;
+      if (colorMap.has(name)) return colorMap.get(name);
+      return typeof masterEntry === 'object'
+        ? { ...masterEntry, is_available: false, stock: 0 }
+        : { name: masterEntry, is_available: false, stock: 0 };
+    });
+  }, [product, selectedColorObj, masterSizes]);
+
+  // Reset selectedSize if unavailable for the newly selected color
+  useEffect(() => {
+    if (selectedColor && activeSizes.length > 0 && selectedSize) {
+      const sizeObj = activeSizes.find(s => (typeof s === 'object' ? s.name : s) === selectedSize);
+      const isAvail = sizeObj && (typeof sizeObj === 'object' ? sizeObj.is_available !== false : true);
+      if (!isAvail) setSelectedSize('');
+    }
+  }, [selectedColor, activeSizes, selectedSize]);
+
   if (!isOpen || !product) return null;
 
   const { price, originalPrice, hasDiscount } = calculatePrice(product, flashSale);
@@ -72,7 +136,7 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
     const name = typeof c === 'object' ? c.name : c;
     return name && String(name).trim() !== '';
   });
-  const hasValidSizes = product.available_sizes?.some(s => {
+  const hasValidSizes = activeSizes.some(s => {
     const name = typeof s === 'object' ? s.name : s;
     return name && String(name).trim() !== '';
   });
@@ -234,14 +298,14 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                       {language === 'bn' ? 'সাইজ সিলেক্ট করুন' : 'Select Size'}
                     </p>
                     <div className="grid grid-cols-4 gap-2">
-                       {product.available_sizes?.filter(s => {
+                       {activeSizes.filter(s => {
                          const name = typeof s === 'object' ? s.name : s;
                          return name && String(name).trim() !== '';
                        }).map((s, i) => {
                          const name = typeof s === 'object' ? s.name : s;
                          const isSizeAvail = typeof s === 'object' ? s.is_available !== false : true;
                          return (
-                           <motion.button key={i}
+                           <motion.button key={name || i}
                              onClick={() => { if (!isSizeAvail) return; setSelectedSize(name); setValidationError(''); }}
                              whileHover={isSizeAvail ? { scale: 1.06 } : {}}
                              whileTap={isSizeAvail ? { scale: 0.93 } : {}}
