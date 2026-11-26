@@ -378,7 +378,7 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
                       onMouseLeave={() => setHoveredSubKey((prev) => (prev === subKey ? null : prev))}
                       className={`flex flex-col items-center gap-1.5 sm:gap-2 transition-all active:scale-95 group min-w-0 ${className || ''}`}
                     >
-                      <div className="relative w-full aspect-[3/4] rounded-[1.35rem] sm:rounded-[1.6rem] md:rounded-[1.85rem] overflow-hidden bg-zinc-900 shadow-sm ring-1 ring-black/[0.06] group-hover:ring-[#ce112d]/40 group-hover:shadow-md transition-all duration-300">
+                      <div className="relative isolate transform-gpu w-full aspect-[3/4] rounded-2xl md:rounded-3xl overflow-hidden bg-neutral-50 shadow-sm border border-neutral-200/80 group-hover:border-[#ce112d]/40 group-hover:shadow-md transition-all duration-300">
                         {resolveSubcategoryImage(sub) ? (
                           <img
                             src={getOptimizedUrl(resolveSubcategoryImage(sub), mediaSizes.subcat)}
@@ -406,7 +406,7 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
                               animate={{ opacity: 1, scale: 1 }}
                               exit={{ opacity: 0, scale: 1.02 }}
                               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                              className="absolute inset-0 bg-zinc-900"
+                              className="absolute inset-0 bg-neutral-50"
                             >
                               <img
                                 src={latestImg}
