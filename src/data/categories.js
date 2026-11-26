@@ -99,7 +99,7 @@ export function getSubcategoriesForCategory(categoryKey, dynamicData) {
  * @param {number} maxItems — max items to return
  * @returns {Array} — array of { ...subcategory, _category }
  */
-export function getAllSubcategories(dynamicData, maxItems = 8) {
+export function getAllSubcategories(dynamicData, maxItems = 0) {
   const merged = mergeWithDynamic(dynamicData);
   const seen = new Set();
   const result = [];
@@ -110,7 +110,7 @@ export function getAllSubcategories(dynamicData, maxItems = 8) {
         seen.add(key);
         result.push({ ...sub, _category: cat });
       }
-      if (result.length >= maxItems) return result;
+      if (maxItems > 0 && result.length >= maxItems) return result;
     }
   }
   return result;
@@ -140,9 +140,16 @@ export function buildSubMetaMap(rows) {
       latest_at: item.latest_at || item.latest_product?.created_at || null,
       latest_product: item.latest_product || null,
     };
-    map[item.subcategory] = entry;
-    const norm = normalizeSubKey(item.subcategory);
-    if (norm && !map[norm]) map[norm] = entry;
+    const rawKey = item.subcategory;
+    map[rawKey] = entry;
+    if (rawKey.includes('::')) {
+      const [catPart, subPart] = rawKey.split('::');
+      const normCatSub = `${catPart}::${normalizeSubKey(subPart)}`;
+      if (!map[normCatSub]) map[normCatSub] = entry;
+    } else {
+      const norm = normalizeSubKey(rawKey);
+      if (norm && !map[norm]) map[norm] = entry;
+    }
   }
   return map;
 }
@@ -150,16 +157,20 @@ export function buildSubMetaMap(rows) {
 /**
  * Resolve metadata ({ count, latest_at, latest_product }) for a subcategory object
  * from a lookup map built from /api/products/subcategory-counts.
+ * Prefers category-scoped match (`cat::sub`) before falling back to global `sub`.
  */
-export function getSubcategoryMeta(sub, metaMap) {
+export function getSubcategoryMeta(sub, metaMap, categoryKey = '') {
   if (!sub || !metaMap) return null;
-  const candidates = [
-    sub.id,
-    sub.name_en,
-    sub.en,
-    normalizeSubKey(sub.id),
-    normalizeSubKey(sub.name_en),
-  ].filter(Boolean);
+  const cat = categoryKey || sub._category || '';
+  const rawNames = [sub.id, sub.name_en, sub.en].filter(Boolean);
+  const normNames = rawNames.map(normalizeSubKey).filter(Boolean);
+  const candidates = [];
+  if (cat && cat !== 'All') {
+    for (const n of rawNames) candidates.push(`${cat}::${n}`);
+    for (const n of normNames) candidates.push(`${cat}::${n}`);
+  }
+  for (const n of rawNames) candidates.push(n);
+  for (const n of normNames) candidates.push(n);
   for (const key of candidates) {
     if (metaMap[key]) return metaMap[key];
   }

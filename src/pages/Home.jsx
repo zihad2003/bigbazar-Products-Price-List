@@ -113,10 +113,13 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
     if (Array.isArray(products)) {
       for (const p of products) {
         const sub = String(p?.subcategory || '').trim();
+        const cat = String(p?.category || '').trim();
         if (!sub) continue;
         const pTime = p.created_at ? new Date(p.created_at).getTime() : 0;
         const norm = normalizeSubKey(sub);
-        const existing = merged[sub] || merged[norm];
+        const scopedKey = cat ? `${cat}::${sub}` : '';
+        const scopedNormKey = cat && norm ? `${cat}::${norm}` : '';
+        const existing = (scopedKey && merged[scopedKey]) || (scopedNormKey && merged[scopedNormKey]) || merged[sub] || merged[norm];
         const existingTime = existing?.latest_at ? new Date(existing.latest_at).getTime() : 0;
         if (!existing || pTime >= existingTime) {
           const img = p.image_url || (Array.isArray(p.images) ? (typeof p.images[0] === 'string' ? p.images[0] : p.images[0]?.url) : '') || '';
@@ -133,16 +136,18 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
           };
           merged[sub] = entry;
           if (norm) merged[norm] = entry;
+          if (scopedKey) merged[scopedKey] = entry;
+          if (scopedNormKey) merged[scopedNormKey] = entry;
         }
       }
     }
     return merged;
   }, [subMetaRaw, products]);
 
-  // Compute active subcategories and auto-order by latest uploaded product
+  // Compute active subcategories and auto-order by latest uploaded product (show ALL, no cap)
   const rawSubcategories = selectedCategory && selectedCategory !== 'All'
     ? getSubcategoriesForCategory(selectedCategory, subcategoriesData)
-    : getAllSubcategories(subcategoriesData, 16);
+    : getAllSubcategories(subcategoriesData, 0);
 
   const activeSubcategories = useMemo(
     () => sortSubcategoriesAuto(rawSubcategories, subMetaMap),
@@ -359,7 +364,7 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
                 };
                 const card = (sub, className) => {
                   const subKey = `${sub._category || selectedCategory || 'All'}::${sub.id}`;
-                  const meta = getSubcategoryMeta(sub, subMetaMap);
+                  const meta = getSubcategoryMeta(sub, subMetaMap, sub._category || selectedCategory);
                   const latestProd = meta?.latest_product;
                   const latestImg = latestProd?.image_url ? getOptimizedUrl(latestProd.image_url, mediaSizes.subcat) : '';
                   const isHovered = hoveredSubKey === subKey && Boolean(latestImg);

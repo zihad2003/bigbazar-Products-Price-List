@@ -2720,7 +2720,7 @@ app.get('/products/subcategory-counts', async (c) => {
   const isNoCache = await isAdminOrNoCache(c);
   const { category = '' } = c.req.query();
   const ver = await getCatalogVersion(c);
-  const cacheKey = `cache:${ver}:subcounts:${category}`;
+  const cacheKey = `cache:${ver}:subcounts:v2:${category}`;
 
   if (!isNoCache) {
     const cached = await kvGet(c, cacheKey);
@@ -2779,10 +2779,12 @@ app.get('/products/subcategory-counts', async (c) => {
 
   products.forEach(p => {
     const subCol = p.subcategory ? p.subcategory.trim() : '';
+    const catCol = p.category ? p.category.trim() : '';
     const nameLower = (p.name || '').toLowerCase();
 
     if (subCol) {
       recordMatch(subCol, p);
+      if (catCol) recordMatch(`${catCol}::${subCol}`, p);
     }
 
     // Check keyword map matches
@@ -2791,6 +2793,7 @@ app.get('/products/subcategory-counts', async (c) => {
         const normKey = subKey.charAt(0).toUpperCase() + subKey.slice(1);
         if (!subCol || subCol.toLowerCase() !== subKey) {
           recordMatch(normKey, p);
+          if (catCol) recordMatch(`${catCol}::${normKey}`, p);
         }
       }
     }
