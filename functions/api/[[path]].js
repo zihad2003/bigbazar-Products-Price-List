@@ -3085,7 +3085,18 @@ async function placeShopOrder(c, o, customerId = null, signals = null) {
   const tx = await conn.begin();
   try {
     // Fallback when clients omit items[]: honor quantity from payload (never hardcode 1)
-    const fallbackQty = Math.max(1, parseInt(o.quantity ?? o.qty, 10) || 1);
+    let fallbackQty = 1;
+    const rawFallbackQty = o.quantity !== undefined && o.quantity !== null && o.quantity !== ''
+      ? o.quantity
+      : o.qty;
+    if (rawFallbackQty !== undefined && rawFallbackQty !== null && rawFallbackQty !== '') {
+      const parsedFallback = Number(rawFallbackQty);
+      if (!Number.isInteger(parsedFallback) || parsedFallback < 1 || parsedFallback > 100) {
+        await tx.rollback();
+        return { status: 400, body: { error: 'Quantity must be a positive integer between 1 and 100' } };
+      }
+      fallbackQty = parsedFallback;
+    }
     const itemsToProcess = Array.isArray(o.items) && o.items.length > 0
       ? o.items
       : [{
@@ -3119,7 +3130,14 @@ async function placeShopOrder(c, o, customerId = null, signals = null) {
       }
 
       const hadRealStock = product.stock_count !== null && product.stock_count !== undefined;
-      const requestedQty = parseInt(item.quantity) || 1;
+      const rawItemQty = item.quantity !== undefined && item.quantity !== null && item.quantity !== ''
+        ? item.quantity
+        : 1;
+      const requestedQty = Number(rawItemQty);
+      if (!Number.isInteger(requestedQty) || requestedQty < 1 || requestedQty > 100) {
+        await tx.rollback();
+        return { status: 400, body: { error: `Invalid quantity for "${product.name}": must be an integer between 1 and 100` } };
+      }
 
       if (hadRealStock && product.stock_count < requestedQty) {
         await tx.rollback();
@@ -5856,46 +5874,34 @@ app.get('/account/me', requireCustomerAuth, async (c) => {
 });
 
 // PUT /account/me — Update customer phone (the only editable field for now)
-// Known risk: phone is not OTP-verified; binding enables order lookup by phone.
-// Phone OTP / claim verification intentionally skipped for now (product decision).
 app.put('/account/me', requireCustomerAuth, async (c) => {
   const customer = c.get('customer');
-  const { phone } = await c.req.json();
+  const body = await c.req.json().catch(() => ({}));
+  const rawPhone = body?.phone !== undefined && body?.phone !== null ? String(body.phone).trim() : '';
+  let normalizedPhone = null;
+  if (rawPhone) {
+    normalizedPhone = normalizeBdPhone(rawPhone);
+    if (normalizedPhone.length !== 11 || !normalizedPhone.startsWith('01')) {
+      return c.json({ error: 'Invalid Bangladesh mobile number format' }, 400);
+    }
+  }
   const conn = getDb(c.env);
   try {
-    await conn.execute('UPDATE users SET phone = ? WHERE id = ?', [phone || null, customer.id]);
+    await conn.execute('UPDATE users SET phone = ? WHERE id = ?', [normalizedPhone, customer.id]);
     await kvDelete(c, `cache:user:${customer.id}`);
-    return c.json({ success: true });
+    return c.json({ success: true, phone: normalizedPhone });
   } catch (err) {
     return c.json({ error: 'Failed to update profile' }, 500);
   }
 });
 
-// GET /account/orders — Customer's orders by user_id and/or profile phone
-// Known risk: orders matched by unverified profile phone (OTP claim deferred).
+// GET /account/orders — Customer's orders strictly scoped by ownership (user_id / verified email)
+// Never match by unverified profile phone to prevent IDOR / cross-account order exposure.
 app.get('/account/orders', requireCustomerAuth, async (c) => {
   const customer = c.get('customer');
-  const page = parseInt(c.req.query('page') || '0', 10) || 0;
-  const limit = Math.min(parseInt(c.req.query('limit') || '50', 10) || 50, 100);
+  const page = Math.max(0, parseInt(c.req.query('page') || '0', 10) || 0);
+  const limit = Math.min(Math.max(1, parseInt(c.req.query('limit') || '50', 10) || 50), 100);
   const conn = getDb(c.env);
-
-  const phoneVariants = (phone) => {
-    const raw = String(phone || '').trim();
-    const digits = raw.replace(/\D/g, '');
-    if (!digits) return [];
-    const set = new Set([raw, digits]);
-    if (digits.startsWith('880') && digits.length >= 13) {
-      set.add('0' + digits.slice(3));
-      set.add(digits.slice(2));
-    }
-    if (digits.startsWith('0') && digits.length === 11) {
-      set.add('88' + digits);
-      set.add('880' + digits.slice(1));
-      set.add('+880' + digits.slice(1));
-    }
-    if (digits.length >= 10) set.add(digits.slice(-10));
-    return [...set].filter(Boolean);
-  };
 
   try {
     let phone = null;
@@ -5904,18 +5910,14 @@ app.get('/account/orders', requireCustomerAuth, async (c) => {
       phone = users[0]?.phone || null;
     } catch (_) {}
 
-    const variants = phoneVariants(phone);
     const clauses = ['user_id = ?'];
     const params = [customer.id];
 
-    if (variants.length > 0) {
-      clauses.push(`customer_phone IN (${variants.map(() => '?').join(',')})`);
-      params.push(...variants);
-      const last10 = String(phone || '').replace(/\D/g, '').slice(-10);
-      if (last10.length === 10) {
-        clauses.push('customer_phone LIKE ?');
-        params.push('%' + last10);
-      }
+    // If customer JWT carries a verified email (e.g. Google OAuth), include matching customer_email orders
+    const verifiedEmail = normalizeOptionalEmail(customer.email);
+    if (verifiedEmail) {
+      clauses.push('customer_email = ?');
+      params.push(verifiedEmail);
     }
 
     const whereSql = clauses.join(' OR ');
@@ -5926,17 +5928,18 @@ app.get('/account/orders', requireCustomerAuth, async (c) => {
         [...params, limit, page * limit]
       );
     } catch (err) {
-      // Fallback if user_id column missing
-      if (variants.length === 0) return c.json({ data: [], count: 0, phone: null });
-      orders = await conn.execute(
-        `SELECT * FROM orders WHERE customer_phone IN (${variants.map(() => '?').join(',')})
-         OR customer_phone LIKE ?
-         ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-        [...variants, '%' + String(phone || '').replace(/\D/g, '').slice(-10), limit, page * limit]
-      );
+      // Fallback if customer_email column missing: strictly scope to user_id only
+      try {
+        orders = await conn.execute(
+          `SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+          [customer.id, limit, page * limit]
+        );
+      } catch (_) {
+        orders = [];
+      }
     }
 
-    // Dedupe by id (phone OR user_id can overlap)
+    // Dedupe by id
     const seen = new Set();
     const unique = [];
     for (const o of orders || []) {
