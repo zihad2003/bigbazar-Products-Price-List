@@ -1,6 +1,6 @@
 import {
   User, Phone, MessageSquare, MapPin, Copy, Trash2, X, Check, Image as ImageIcon, Truck, RefreshCw, ExternalLink,
-  ShieldCheck, ShieldAlert, ShieldX, Gift, MessageCircle, ChevronDown, Package, Mail,
+  ShieldCheck, ShieldAlert, ShieldX, Gift, MessageCircle, ChevronDown, Package, Mail, Receipt,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,6 +12,7 @@ import {
 } from '../../utils/orderMoney';
 import { productPhotosPreferColor } from '../../utils/productImage';
 import { splitOrderAddress } from '../../data/bdLocations';
+import { downloadOrderReceiptImage } from '../../utils/receiptGenerator';
 
 const IGNORE_VISITOR_IPS = new Set(['5.90.143.78']);
 
@@ -430,6 +431,7 @@ export default function OrderDetailsPanel({
   const [savingAdvance, setSavingAdvance] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [contactBusy, setContactBusy] = useState(false);
+  const [receiptBusy, setReceiptBusy] = useState(false);
 
   useEffect(() => {
     if (!order) return;
@@ -544,6 +546,71 @@ export default function OrderDetailsPanel({
 
   const contacted = isOrderContacted(order);
   const nearArea = orderNearArea(order);
+  const canDownloadReceipt = ['Confirmed', 'Shipped', 'Delivered'].includes(order.status);
+
+  const handleDownloadReceipt = async () => {
+    if (!order || receiptBusy || !canDownloadReceipt) return;
+    setReceiptBusy(true);
+    try {
+      const isGift = order.is_gift === true || order.is_gift === 1 || order.is_gift === '1';
+      const receiptItems = items.map((item, idx) => {
+        const p = findProduct(item, idx);
+        const orderedColor = item.color || (idx === 0 ? order.color : null);
+        const photos = productPhotosPreferColor(p, orderedColor);
+        const imageUrl = photos[0] ? getOptimizedUrl(photos[0], mediaSizes.thumbnail) : null;
+        return {
+          name: item.name,
+          color: orderedColor || null,
+          size: item.size || (idx === 0 ? order.size : null) || null,
+          sku: item.sku || null,
+          qty: item.qty || 1,
+          serialNo: p?.serial_no || null,
+          imageUrl,
+        };
+      });
+
+      const dateStr = order.created_at
+        ? new Date(order.created_at).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          })
+        : '—';
+
+      await downloadOrderReceiptImage({
+        order,
+        items: receiptItems,
+        summary: {
+          ref,
+          dateStr,
+          trackCode: order.track_code || null,
+          status: order.status || 'Confirmed',
+          customerName: order.customer_name || 'Guest Customer',
+          customerPhone: order.customer_phone || '—',
+          customerEmail: order.customer_email || null,
+          isGift,
+          recipientName: order.recipient_name || null,
+          recipientPhone: order.recipient_phone || null,
+          deliveryArea: order.delivery_area || 'outside',
+          upazila: addressParts.selected || null,
+          address: addressParts.street || order.customer_address || '—',
+          paymentLabel: pay.label,
+          paymentValue: pay.value,
+          subtotal: Number(order.product_price || 0),
+          deliveryCharge: parseFloat(order.delivery_charge) || 0,
+          total,
+          advancePaid: shownAdvance,
+          dueAmount: refunded ? shownAdvance : due,
+          refunded,
+          note: noteText || null,
+        },
+      });
+    } catch (err) {
+      console.error('Receipt download failed:', err);
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
 
   const toggleContacted = async () => {
     if (!order?.id || contactBusy) return;
@@ -626,6 +693,24 @@ export default function OrderDetailsPanel({
             className="h-9 px-3 rounded-lg text-[11px] font-medium bg-[#ce112d]/10 text-[#ce112d] border border-[#ce112d]/20 hover:bg-[#ce112d] hover:text-white transition-colors flex items-center gap-1.5"
           >
             <Copy size={13} /> Copy
+          </button>
+          <button
+            type="button"
+            disabled={!canDownloadReceipt || receiptBusy}
+            onClick={handleDownloadReceipt}
+            title={
+              canDownloadReceipt
+                ? 'Download standard order receipt image (PNG)'
+                : 'Confirm order first to download receipt'
+            }
+            className={`h-9 px-3 rounded-lg text-[11px] font-medium border transition-colors flex items-center gap-1.5 ${
+              canDownloadReceipt
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-600 hover:text-white'
+                : 'bg-white/5 text-zinc-500 border-white/10 cursor-not-allowed opacity-60'
+            }`}
+          >
+            <Receipt size={13} />
+            {receiptBusy ? 'Saving…' : 'Receipt'}
           </button>
           <button
             type="button"
