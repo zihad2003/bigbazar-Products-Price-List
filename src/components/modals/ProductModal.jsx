@@ -4,11 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, ShoppingBag, Truck, CreditCard, Box, Check, Play, Image as ImageIcon, Share2, Award, Zap, AlertCircle, ShoppingCart, ChevronLeft } from 'lucide-react';
 import { generateShareMessage } from '../../utils/messageTemplates';
 import { calculatePrice } from '../../utils/pricing';
+import { trackAddToCart } from '../../utils/analytics';
 import ProductModalMedia from '../ProductModalMedia';
 import AlertModal from './AlertModal';
 import DeliveryModal from './DeliveryModal';
 import { useCart } from '../../contexts/CartContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+
+// Spring preset shared across all CTA buttons
+const SPRING = { type: 'spring', stiffness: 450, damping: 28 };
 
 const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
   const navigate = useNavigate();
@@ -52,9 +56,7 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
 
   // Listen for back button to close
   useEffect(() => {
-    const handlePopState = (e) => {
-      if (isOpen) onClose();
-    };
+    const handlePopState = () => { if (isOpen) onClose(); };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isOpen, onClose]);
@@ -80,6 +82,7 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
     if (hasValidColors && !selectedColor) { setValidationError('color'); return; }
     if (hasValidSizes && !selectedSize) { setValidationError('size'); return; }
     addToCart({ ...product, price }, selectedColor, selectedSize, quantity);
+    trackAddToCart({ ...product, price }, quantity);
     setShowCartSuccess(true);
     setTimeout(() => setShowCartSuccess(false), 2000);
     setValidationError('');
@@ -128,19 +131,19 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
 
           {/* Media Section */}
           <div className="w-full md:w-[48%] relative flex flex-col shrink-0 bg-neutral-50 overflow-hidden min-h-[40vh] md:min-h-0">
-             <ProductModalMedia 
-                images={images} 
-                videoUrl={product.video_url} 
-                showVideo={showVideo} 
-                setShowVideo={setShowVideo} 
+             <ProductModalMedia
+                images={images}
+                videoUrl={product.video_url}
+                showVideo={showVideo}
+                setShowVideo={setShowVideo}
                 currentIndex={currentImageIndex}
                 setIndex={setCurrentImageIndex}
              />
-             
+
              {/* Photo/Video Toggle */}
              {product.video_url && (
                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center bg-white/90 backdrop-blur-md rounded-full p-1 shadow-2xl border border-neutral-200 z-[10]">
-                 <button 
+                 <button
                   onClick={() => setShowVideo(false)}
                   className={`flex items-center gap-2 px-4 md:px-6 py-2.5 rounded-full text-[9px] md:text-[10px] font-black uppercase tracking-widest transition-all ${!showVideo ? 'bg-[#ce112d] text-white' : 'text-neutral-500'}`}
                  >
@@ -148,7 +151,7 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                    <span className="hidden sm:inline">{language === 'bn' ? 'ছবি দেখুন' : 'See Photo'}</span>
                    <span className="sm:hidden">{language === 'bn' ? 'ছবি' : 'Photo'}</span>
                  </button>
-                 <button 
+                 <button
                   onClick={() => setShowVideo(true)}
                   className={`flex items-center gap-2 px-4 md:px-6 py-2.5 rounded-full text-[9px] md:text-[10px] font-black uppercase tracking-widest transition-all ${showVideo ? 'bg-[#ce112d] text-white' : 'text-neutral-500'}`}
                  >
@@ -188,6 +191,7 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
 
             {/* Selection & Actions */}
             <div className="space-y-8">
+               {/* Color Picker */}
                {hasValidColors && (
                  <div className="space-y-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
@@ -200,21 +204,30 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                        }).map((c, i) => {
                          const name = typeof c === 'object' ? c.name : c;
                          const hex = typeof c === 'object' ? c.hex : null;
+                         const isColorAvail = typeof c === 'object' ? c.is_available !== false : true;
                          return (
-                           <button key={i} onClick={() => { setSelectedColor(name); setValidationError(''); }}
-                             className={`group relative flex items-center gap-3 px-4 py-2 border-[2px] rounded-xl transition-all ${selectedColor === name ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-100 hover:border-neutral-200'}`}>
+                           <motion.button key={i}
+                             onClick={() => { if (!isColorAvail) return; setSelectedColor(name); setValidationError(''); }}
+                             whileHover={isColorAvail ? { scale: 1.04 } : {}}
+                             whileTap={isColorAvail ? { scale: 0.95 } : {}}
+                             transition={SPRING}
+                             disabled={!isColorAvail}
+                             className={`group relative flex items-center gap-3 px-4 py-2 border-[2px] rounded-xl transition-colors
+                               ${selectedColor === name ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-100 hover:border-neutral-200'}
+                               ${!isColorAvail ? 'opacity-35 cursor-not-allowed' : ''}`}>
                              {hex && (
                                <span className="w-4 h-4 rounded-full border border-white/20 shadow-sm" style={{ backgroundColor: hex }}></span>
                              )}
-                             <span className="text-[10px] font-black uppercase tracking-widest">{name}</span>
+                             <span className={`text-[10px] font-black uppercase tracking-widest ${!isColorAvail ? 'line-through' : ''}`}>{name}</span>
                              {selectedColor === name && <Check size={12} className="ml-1" />}
-                           </button>
+                           </motion.button>
                          );
                        })}
                     </div>
                  </div>
                )}
 
+               {/* Size Picker */}
                {hasValidSizes && (
                  <div className="space-y-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
@@ -226,11 +239,19 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                          return name && String(name).trim() !== '';
                        }).map((s, i) => {
                          const name = typeof s === 'object' ? s.name : s;
+                         const isSizeAvail = typeof s === 'object' ? s.is_available !== false : true;
                          return (
-                           <button key={i} onClick={() => { setSelectedSize(name); setValidationError(''); }}
-                             className={`py-3 border-[2px] text-[10px] md:text-xs font-black tracking-widest transition-all rounded-xl ${selectedSize === name ? 'bg-neutral-900 text-white border-neutral-900 shadow-xl' : 'border-neutral-100 text-neutral-500'}`}>
+                           <motion.button key={i}
+                             onClick={() => { if (!isSizeAvail) return; setSelectedSize(name); setValidationError(''); }}
+                             whileHover={isSizeAvail ? { scale: 1.06 } : {}}
+                             whileTap={isSizeAvail ? { scale: 0.93 } : {}}
+                             transition={SPRING}
+                             disabled={!isSizeAvail}
+                             className={`py-3 border-[2px] text-[10px] md:text-xs font-black tracking-widest transition-colors rounded-xl
+                               ${selectedSize === name ? 'bg-neutral-900 text-white border-neutral-900 shadow-xl' : 'border-neutral-100 text-neutral-500'}
+                               ${!isSizeAvail ? 'opacity-35 cursor-not-allowed line-through' : ''}`}>
                              {name}
-                           </button>
+                           </motion.button>
                          );
                        })}
                     </div>
@@ -242,14 +263,14 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                    {validationError && (
                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[#ce112d] text-[10px] font-bold uppercase tracking-widest flex items-center gap-2">
                        <AlertCircle size={14} /> {
-                          validationError === 'size' 
+                          validationError === 'size'
                             ? (language === 'bn' ? 'দয়া করে সাইজ বেছে নিন' : 'Please select size first')
                             : (language === 'bn' ? 'দয়া করে কালার বেছে নিন' : 'Please select color first')
                         }
                      </motion.div>
                    )}
                  </AnimatePresence>
-                 
+
                  {product.is_sold_out ? (
                    <div className="w-full py-5 bg-neutral-50 text-neutral-400 text-center rounded-2xl font-black uppercase tracking-widest text-xs">
                      {language === 'bn' ? 'স্টক নেই' : 'Currently Out of Stock'}
@@ -262,32 +283,73 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                          {language === 'bn' ? 'পরিমাণ' : 'Quantity'}
                        </p>
                        <div className="flex items-center gap-6 pr-2">
-                         <button 
+                         <motion.button
                            onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                           className="w-10 h-10 rounded-xl bg-white border border-neutral-100 flex items-center justify-center text-neutral-900 hover:bg-neutral-900 hover:text-white transition-all active:scale-95 shadow-sm"
+                           whileTap={{ scale: 0.9 }}
+                           transition={SPRING}
+                           className="w-10 h-10 rounded-xl bg-white border border-neutral-100 flex items-center justify-center text-neutral-900 hover:bg-neutral-900 hover:text-white transition-colors shadow-sm"
                          >
                            <span className="text-xl font-bold">-</span>
-                         </button>
+                         </motion.button>
                          <span className="text-base font-black text-neutral-900 w-4 text-center">{quantity}</span>
-                         <button 
+                         <motion.button
                            onClick={() => setQuantity(quantity + 1)}
-                           className="w-10 h-10 rounded-xl bg-white border border-neutral-100 flex items-center justify-center text-neutral-900 hover:bg-neutral-900 hover:text-white transition-all active:scale-95 shadow-sm"
+                           whileTap={{ scale: 0.9 }}
+                           transition={SPRING}
+                           className="w-10 h-10 rounded-xl bg-white border border-neutral-100 flex items-center justify-center text-neutral-900 hover:bg-neutral-900 hover:text-white transition-colors shadow-sm"
                          >
                            <span className="text-xl font-bold">+</span>
-                         </button>
+                         </motion.button>
                        </div>
                      </div>
 
+                     {/* CTA Buttons */}
                      <div className="flex flex-col gap-3">
-                       <button onClick={handleMainOrder}
-                         className="w-full py-5 bg-[#ce112d] text-white text-[11px] md:text-xs font-black uppercase tracking-[0.2em] rounded-2xl shadow-[0_15px_35px_rgba(206,17,45,0.15)] active:scale-95 transition-all">
+                       {/* Order Now */}
+                       <motion.button onClick={handleMainOrder}
+                         whileHover={{ y: -2, boxShadow: '0 20px 40px rgba(206,17,45,0.25)' }}
+                         whileTap={{ scale: 0.97 }}
+                         transition={SPRING}
+                         className="w-full py-5 bg-[#ce112d] text-white text-[11px] md:text-xs font-black uppercase tracking-[0.2em] rounded-2xl shadow-[0_15px_35px_rgba(206,17,45,0.15)]">
                          {language === 'bn' ? 'অর্ডার করুন' : 'Order Now'}
-                       </button>
-                       <button onClick={handleAddToCart}
-                         className={`w-full py-5 border-2 text-[11px] md:text-xs font-black uppercase tracking-[0.2em] rounded-2xl transition-all active:scale-95 flex items-center justify-center gap-3 ${isInCart ? 'bg-neutral-100 border-neutral-100 text-[#ce112d]' : 'border-neutral-900 text-neutral-900'}`}>
-                         {isInCart ? <Check size={18} /> : <ShoppingCart size={18} />}
-                         {isInCart ? (language === 'bn' ? 'ব্যাগে আছে' : 'In Bag') : (language === 'bn' ? 'ব্যাগে যোগ করুন' : 'Add to Bag')}
-                       </button>
+                       </motion.button>
+
+                       {/* Add to Bag — animated label */}
+                       <motion.button onClick={handleAddToCart}
+                         whileHover={!isInCart && !showCartSuccess ? { y: -1 } : {}}
+                         whileTap={{ scale: 0.97 }}
+                         transition={SPRING}
+                         className={`w-full py-5 border-2 text-[11px] md:text-xs font-black uppercase tracking-[0.2em] rounded-2xl transition-colors flex items-center justify-center gap-3
+                           ${showCartSuccess
+                             ? 'bg-emerald-50 border-emerald-400 text-emerald-600'
+                             : isInCart
+                               ? 'bg-neutral-100 border-neutral-100 text-[#ce112d]'
+                               : 'border-neutral-900 text-neutral-900'}`}>
+                         <AnimatePresence mode="wait">
+                           {showCartSuccess ? (
+                             <motion.span key="added" className="flex items-center gap-2"
+                               initial={{ opacity: 0, scale: 0.7 }}
+                               animate={{ opacity: 1, scale: 1 }}
+                               exit={{ opacity: 0, scale: 0.7 }}
+                               transition={{ type: 'spring', stiffness: 500, damping: 30 }}>
+                               <Check size={18} strokeWidth={3} />
+                               {language === 'bn' ? 'যোগ হয়েছে ✓' : 'Added! ✓'}
+                             </motion.span>
+                           ) : isInCart ? (
+                             <motion.span key="inbag" className="flex items-center gap-2"
+                               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                               <Check size={18} />
+                               {language === 'bn' ? 'ব্যাগে আছে' : 'In Bag'}
+                             </motion.span>
+                           ) : (
+                             <motion.span key="add" className="flex items-center gap-2"
+                               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                               <ShoppingCart size={18} />
+                               {language === 'bn' ? 'ব্যাগে যোগ করুন' : 'Add to Bag'}
+                             </motion.span>
+                           )}
+                         </AnimatePresence>
+                       </motion.button>
                      </div>
                    </div>
                  )}
@@ -325,7 +387,8 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
 
       <DeliveryModal isOpen={showDeliveryModal} onClose={() => setShowDeliveryModal(false)} product={{ ...product, price, selectedColor, selectedSize, quantity }} selectedColor={selectedColor} selectedSize={selectedSize} />
       <AlertModal isOpen={showAlert} onClose={() => setShowAlert(false)} type="success" title="Copied!" message="Link copied to clipboard!" />
-      
+
+      {/* Cart success toast — only show when no other modal is on top */}
       <AnimatePresence>
         {showCartSuccess && !showDeliveryModal && !showAlert && (
           <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 50 }}
