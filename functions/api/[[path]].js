@@ -1011,6 +1011,16 @@ app.onError((err, c) => {
   });
 
   const msg = err?.message || 'Internal Server Error';
+  runInBackground(c, () =>
+    logServerActivity(c.env, null, {
+      level: 'critical',
+      category: 'error',
+      title: `Unhandled API error (${c.req.method} ${c.req.path})`,
+      message: msg,
+      actor: 'system',
+      meta: { method: c.req.method, path: c.req.path },
+    })
+  );
   // Surface config mistakes so admin login can be fixed without guessing
   if (
     msg.includes('JWT_SECRET') ||
@@ -1840,6 +1850,123 @@ async function sendCustomerOrderConfirmedEmail(env, order) {
   return { ok: true, to };
 }
 
+let activityLogsTableReady = false;
+async function ensureActivityLogsTable(conn) {
+  if (activityLogsTableReady || !conn) return;
+  try {
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS system_activity_logs (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        level VARCHAR(16) NOT NULL DEFAULT 'info',
+        category VARCHAR(32) NOT NULL DEFAULT 'system',
+        title VARCHAR(255) NOT NULL,
+        message TEXT NULL,
+        actor VARCHAR(255) NULL,
+        meta TEXT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_activity_created (created_at),
+        INDEX idx_activity_level (level)
+      )
+    `);
+    activityLogsTableReady = true;
+  } catch (err) {
+    console.warn('ensureActivityLogsTable failed:', err?.message || err);
+  }
+}
+
+// Cooldown map so repeated critical errors don't flood admin email
+const _criticalAlertCooldown = new Map();
+const CRITICAL_COOLDOWN_MS = 5 * 60 * 1000;
+
+async function sendCriticalAlertEmail(env, conn, entry, { bypassCooldown = false } = {}) {
+  const readEnv = (key) => env?.[key] || (typeof process !== 'undefined' && process.env?.[key]) || '';
+  const smtpUser = readEnv('SMTP_USER');
+  const smtpPass = String(readEnv('SMTP_PASS')).replace(/\s+/g, '');
+  if (!smtpUser || !smtpPass) {
+    return { ok: false, reason: 'smtp_unset', recipients: [] };
+  }
+
+  const key = `${entry.category}:${entry.title}`;
+  const now = Date.now();
+  const lastSent = _criticalAlertCooldown.get(key) || 0;
+  if (!bypassCooldown && now - lastSent < CRITICAL_COOLDOWN_MS) {
+    return { ok: false, reason: 'cooldown', recipients: [] };
+  }
+  _criticalAlertCooldown.set(key, now);
+
+  let recipients = [];
+  try {
+    recipients = await resolveOrderNotifyEmails(env, conn);
+  } catch (_) {}
+  if (!recipients.length) {
+    recipients = getSuperadminEmails(env);
+  }
+  if (!recipients.length) {
+    return { ok: false, reason: 'no_recipients', recipients: [] };
+  }
+
+  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
+  const from = `${fromName} <${smtpUser}>`;
+  const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+  const siteOrigin = String(readEnv('PUBLIC_SITE_ORIGIN') || 'https://onlinebigbazar.com').replace(/\/$/, '');
+  const nowStr = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' }) + ' (BD)';
+  const metaJson = entry.meta ? JSON.stringify(entry.meta, null, 2) : '';
+
+  const subject = `[CRITICAL] Big Bazar Server Alert: ${String(entry.title || '').slice(0, 80)}`;
+  const html = `<!DOCTYPE html>
+<html><body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #fecaca">
+    <tr><td style="background:#991b1b;padding:18px 22px;color:#ffffff">
+      <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#fecaca">CRITICAL SERVER ALERT</div>
+      <div style="font-size:18px;font-weight:800;margin-top:4px">${escapeEmailHtml(entry.title || 'Critical Event')}</div>
+    </td></tr>
+    <tr><td style="padding:20px 22px;color:#1f2937;font-size:14px;line-height:1.6">
+      <div style="margin-bottom:12px"><strong>Category:</strong> ${escapeEmailHtml(entry.category || 'system')} &nbsp;|&nbsp; <strong>Time:</strong> ${escapeEmailHtml(nowStr)}</div>
+      ${entry.actor ? `<div style="margin-bottom:12px"><strong>Actor:</strong> ${escapeEmailHtml(entry.actor)}</div>` : ''}
+      ${entry.message ? `<div style="padding:12px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;margin-bottom:14px">${escapeEmailHtml(entry.message)}</div>` : ''}
+      ${metaJson ? `<pre style="background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;font-size:12px;overflow:auto">${escapeEmailHtml(metaJson)}</pre>` : ''}
+      <div style="margin-top:18px"><a href="${siteOrigin}/admin" style="display:inline-block;background:#ce112d;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;font-size:13px">Open Admin Activity Logs</a></div>
+    </td></tr>
+  </table>
+</body></html>`;
+  const text = `CRITICAL SERVER ALERT — ${entry.title}\nTime: ${nowStr}\nCategory: ${entry.category}\n${entry.message || ''}\n${metaJson}`.trim();
+
+  const { sent, failed } = await deliverSmtpMailEach(readEnv, smtpUser, smtpPass, { from, replyTo, subject, html, text }, recipients);
+  return { ok: sent.length > 0, sent, failed, recipients };
+}
+
+/**
+ * Record a realtime server activity event and email admins automatically if level === 'critical'.
+ */
+async function logServerActivity(env, connOrNull, { level = 'info', category = 'system', title, message = '', actor = '', meta = null }) {
+  try {
+    const conn = connOrNull || getDb(env);
+    await ensureActivityLogsTable(conn);
+    const cleanLevel = ['info', 'warn', 'critical'].includes(level) ? level : 'info';
+    const cleanCat = String(category || 'system').slice(0, 32);
+    const cleanTitle = String(title || 'Server event').slice(0, 255);
+    const cleanMsg = String(message || '').slice(0, 4000);
+    const cleanActor = String(actor || '').slice(0, 255) || null;
+    const metaStr = meta ? JSON.stringify(meta).slice(0, 4000) : null;
+    await conn.execute(
+      'INSERT INTO system_activity_logs (level, category, title, message, actor, meta) VALUES (?, ?, ?, ?, ?, ?)',
+      [cleanLevel, cleanCat, cleanTitle, cleanMsg, cleanActor, metaStr]
+    );
+    if (cleanLevel === 'critical') {
+      await sendCriticalAlertEmail(env, conn, {
+        level: cleanLevel,
+        category: cleanCat,
+        title: cleanTitle,
+        message: cleanMsg,
+        actor: cleanActor,
+        meta,
+      });
+    }
+  } catch (err) {
+    console.warn('logServerActivity failed:', err?.message || err);
+  }
+}
+
 function resolveAdminRole(user, env) {
   const email = String(user?.email || '').trim().toLowerCase();
   if (email && getSuperadminEmails(env).includes(email)) return 'superadmin';
@@ -2286,7 +2413,18 @@ app.post('/auth/login', async (c) => {
           error: 'Password hash in database is invalid. Reset admin password_hash (bcrypt).'
         }, 500);
       }
-      if (!valid) return c.json({ error: 'Incorrect password. Please try again.' }, 401);
+      if (!valid) {
+        runInBackground(c, () =>
+          logServerActivity(c.env, conn, {
+            level: 'warn',
+            category: 'auth',
+            title: 'Failed admin login attempt',
+            message: 'Incorrect password submitted for admin login.',
+            actor: user.email,
+          })
+        );
+        return c.json({ error: 'Incorrect password. Please try again.' }, 401);
+      }
 
       // Password login only after the admin has proven they own the email via Google.
       // Bootstrap superadmins (SUPERADMIN_EMAILS env) are exempt so the owner can't be locked out.
@@ -2317,6 +2455,15 @@ app.post('/auth/login', async (c) => {
         { id: user.id, email: user.email, type: 'admin', role },
         jwtSecret,
         { expiresIn: '30d' }
+      );
+      runInBackground(c, () =>
+        logServerActivity(c.env, conn, {
+          level: 'info',
+          category: 'auth',
+          title: `Admin signed in (${role})`,
+          message: 'Password login succeeded.',
+          actor: user.email,
+        })
       );
 
       return c.json({
@@ -3568,18 +3715,35 @@ async function placeShopOrder(c, o, customerId = null, signals = null) {
       geo: geo || null,
       risk: null,
     };
+    await logServerActivity(c.env, conn, {
+      level: 'info',
+      category: 'order',
+      title: `New order #${String(id).slice(-6).toUpperCase()} (৳${Math.round(calculatedTotalAmount)})`,
+      message: `${o.customer_name || 'Customer'} · ${o.customer_phone || ''}`,
+      actor: o.customer_phone || 'customer',
+      meta: { order_id: id, total: calculatedTotalAmount, items: orderLines.length, area: normalizedArea },
+    });
+
     try {
       await sendOrderNotificationEmail(c.env, emailPayload, conn);
       console.log('order email sent for', id);
     } catch (err) {
       console.error('order email error:', err?.message || err);
+      await logServerActivity(c.env, conn, {
+        level: 'critical',
+        category: 'email',
+        title: `Admin order notification email failed (#${String(id).slice(-6).toUpperCase()})`,
+        message: err?.message || 'Unknown SMTP failure',
+        actor: 'system',
+        meta: { order_id: id },
+      });
     }
 
     // Customer order-placed confirmation email
     try {
       const custEmail = normalizeOptionalEmail(o.customer_email);
       if (custEmail) {
-        await sendCustomerOrderPlacedEmail(c.env, {
+        const custMailRes = await sendCustomerOrderPlacedEmail(c.env, {
           id,
           customer_name: o.customer_name,
           customer_email: custEmail,
@@ -3595,9 +3759,25 @@ async function placeShopOrder(c, o, customerId = null, signals = null) {
           paymentRef: o.last_four_digits || 'COD',
         });
         console.log('customer placed email sent for', id, 'to', custEmail.replace(/(.{2}).*(@.*)/, '$1***$2'));
+        if (!custMailRes?.ok) {
+          await logServerActivity(c.env, conn, {
+            level: 'warn',
+            category: 'email',
+            title: `Customer order email skipped (#${String(id).slice(-6).toUpperCase()})`,
+            message: custMailRes?.reason || 'Email skipped',
+            actor: custEmail,
+          });
+        }
       }
     } catch (err) {
       console.error('customer placed email error:', err?.message || err);
+      await logServerActivity(c.env, conn, {
+        level: 'warn',
+        category: 'email',
+        title: `Customer order email failed (#${String(id).slice(-6).toUpperCase()})`,
+        message: err?.message || 'SMTP failure',
+        actor: o.customer_email || 'customer',
+      });
     }
 
     try {
@@ -3986,6 +4166,18 @@ app.put('/orders/:id', requireAuth, requireAdmin, async (c) => {
     }
 
     await tx.commit();
+    if (nextStatus !== prevStatus) {
+      runInBackground(c, () =>
+        logServerActivity(c.env, conn, {
+          level: isCancelOrderStatus(nextStatus) ? 'warn' : 'info',
+          category: 'order',
+          title: `Order #${String(id).slice(-6).toUpperCase()} status → ${nextStatus}`,
+          message: `Previous: ${prevStatus || 'Pending'}`,
+          actor: c.get('user')?.email || 'admin',
+          meta: { order_id: id, from: prevStatus, to: nextStatus },
+        })
+      );
+    }
     if (isTransitioningToCancelled || isTransitioningToDeleted || isRevivingStock) {
       await bumpCatalogVersion(c);
       runInBackground(c, () => prewarmCatalogCache(c));
@@ -4926,6 +5118,16 @@ app.delete('/orders/:id', requireAuth, requireAdmin, async (c) => {
       await tx.execute('DELETE FROM orders WHERE id = ?', [id]);
     }
     await tx.commit();
+    runInBackground(c, () =>
+      logServerActivity(c.env, conn, {
+        level: 'warn',
+        category: 'order',
+        title: `Order #${String(id).slice(-6).toUpperCase()} permanently deleted`,
+        message: stockWasRestored ? 'Stock restored on deletion.' : 'Deleted from database.',
+        actor: c.get('user')?.email || 'admin',
+        meta: { order_id: id, stock_restored: stockWasRestored },
+      })
+    );
     if (stockWasRestored) {
       await bumpCatalogVersion(c);
       runInBackground(c, () => prewarmCatalogCache(c));
@@ -6398,6 +6600,97 @@ app.post('/admin/order-notify-emails/test', requireAuth, requireSuperAdmin, asyn
     return c.json({ success: true, sent, failed });
   } catch (err) {
     return c.json({ error: err?.message || 'Failed to send test alert email' }, 500);
+  }
+});
+
+/** GET /admin/activity-logs — realtime server activity logs for admin dashboard */
+app.get('/admin/activity-logs', requireAuth, requireAdmin, async (c) => {
+  const conn = getDb(c.env);
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+  try {
+    await ensureActivityLogsTable(conn);
+    const level = (c.req.query('level') || '').trim();
+    const category = (c.req.query('category') || '').trim();
+    const limit = Math.min(300, Math.max(10, parseInt(c.req.query('limit') || '150', 10) || 150));
+
+    const where = [];
+    const params = [];
+    if (level && ['info', 'warn', 'critical'].includes(level)) {
+      where.push('level = ?');
+      params.push(level);
+    }
+    if (category) {
+      where.push('category = ?');
+      params.push(category);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = await conn.execute(
+      `SELECT id, level, category, title, message, actor, meta, created_at FROM system_activity_logs ${whereSql} ORDER BY id DESC LIMIT ${limit}`,
+      params
+    );
+
+    const statRows = await conn.execute(
+      `SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN level = 'critical' THEN 1 ELSE 0 END) AS critical,
+        SUM(CASE WHEN level = 'warn' THEN 1 ELSE 0 END) AS warn,
+        SUM(CASE WHEN level = 'info' THEN 1 ELSE 0 END) AS info
+       FROM system_activity_logs`
+    );
+    const s = statRows?.[0] || {};
+    return c.json({
+      data: rows || [],
+      stats: {
+        total: Number(s.total) || 0,
+        critical: Number(s.critical) || 0,
+        warn: Number(s.warn) || 0,
+        info: Number(s.info) || 0,
+      },
+      server_time: new Date().toISOString(),
+    });
+  } catch (err) {
+    return c.json({ error: err?.message || 'Failed to load activity logs', data: [] }, 500);
+  }
+});
+
+/** POST /admin/activity-logs/test-critical — record a test critical event & send critical email */
+app.post('/admin/activity-logs/test-critical', requireAuth, requireAdmin, async (c) => {
+  const conn = getDb(c.env);
+  try {
+    await ensureActivityLogsTable(conn);
+    const actor = c.get('user')?.email || 'admin';
+    const title = 'Test Critical Server Alert';
+    const message = 'Triggered manually from Admin Dashboard → Activity Logs to verify critical email alerting.';
+    await conn.execute(
+      'INSERT INTO system_activity_logs (level, category, title, message, actor, meta) VALUES (?, ?, ?, ?, ?, ?)',
+      ['critical', 'system', title, message, actor, JSON.stringify({ test: true })]
+    );
+    const mailRes = await sendCriticalAlertEmail(
+      c.env,
+      conn,
+      { level: 'critical', category: 'system', title, message, actor, meta: { test: true } },
+      { bypassCooldown: true }
+    );
+    return c.json({
+      success: true,
+      email_sent: Boolean(mailRes?.ok),
+      email_reason: mailRes?.reason || null,
+      recipients: mailRes?.sent || mailRes?.recipients || [],
+    });
+  } catch (err) {
+    return c.json({ error: err?.message || 'Failed to trigger test critical alert' }, 500);
+  }
+});
+
+/** DELETE /admin/activity-logs — clear logs (superadmin only) */
+app.delete('/admin/activity-logs', requireAuth, requireSuperAdmin, async (c) => {
+  const conn = getDb(c.env);
+  try {
+    await ensureActivityLogsTable(conn);
+    await conn.execute('DELETE FROM system_activity_logs');
+    return c.json({ success: true });
+  } catch (err) {
+    return c.json({ error: err?.message || 'Failed to clear logs' }, 500);
   }
 });
 

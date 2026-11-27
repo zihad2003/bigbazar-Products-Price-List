@@ -7,7 +7,7 @@ import {
   AlertCircle, Instagram, CheckCircle2, Clock, Upload, Save, Download, Package, Box,
   Sun, Moon, Star, RotateCcw, Archive, MessageSquare, Users, User, Phone, MapPin, Truck, ShieldCheck, Menu, Copy, ExternalLink,
   Pencil, ChevronDown, ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Video, Eye, EyeOff, Sparkles, BarChart3, Filter,
-  Smartphone, Monitor, Tablet, Shield, ShoppingCart, Mail
+  Smartphone, Monitor, Tablet, Shield, ShoppingCart, Mail, Activity
 } from 'lucide-react';
 import { extractInstagramId } from '../utils/instagram';
 import { getOptimizedUrl, mediaSizes } from '../utils/media';
@@ -21,6 +21,7 @@ import AdminConversations from '../components/admin/AdminConversations';
 import AdminUsers from '../components/admin/AdminUsers';
 import AdminSteadfast from '../components/admin/AdminSteadfast';
 import SuperadminPanel from '../components/admin/SuperadminPanel';
+import ActivityLogsPanel from '../components/admin/ActivityLogsPanel';
 import OrderDetailsPanel, { customerNoteText, orderItemNames } from '../components/admin/OrderDetailsPanel';
 import { splitOrderAddress } from '../data/bdLocations';
 import { compressImage, compressImages, COMPRESS_PRESETS, formatFileSize } from '../utils/imageCompressor';
@@ -2100,6 +2101,7 @@ export default function Admin() {
               { id: 'users', icon: <Users size={18} />, label: 'Signed-in Users', count: navCounts.users },
               { id: 'conversations', icon: <MessageSquare size={18} />, label: 'AI Conversations', count: navCounts.conversations },
               { id: 'reports', icon: <BarChart3 size={18} />, label: 'Reports & Analytics', count: orders.filter(o => o && o.status !== 'Deleted').length },
+              { id: 'activity-logs', icon: <Activity size={18} />, label: 'Activity Logs' },
               { id: 'settings', icon: <Settings size={18} />, label: 'System Settings' },
               ...(session?.user?.role === 'superadmin' ? [
                 { id: 'steadfast', icon: <Truck size={18} />, label: 'Steadfast' },
@@ -2209,6 +2211,8 @@ export default function Admin() {
           <AdminUsers />
         ) : activeTab === 'superadmin' && session?.user?.role === 'superadmin' ? (
           <SuperadminPanel />
+        ) : activeTab === 'activity-logs' ? (
+          <ActivityLogsPanel adminTheme={adminTheme} isSuperAdmin={session?.user?.role === 'superadmin'} />
         ) : activeTab === 'subcategories' ? (
           /* ═══ SUBCATEGORY MANAGER ═══ */
           <div className="max-w-4xl space-y-5 pb-16">
