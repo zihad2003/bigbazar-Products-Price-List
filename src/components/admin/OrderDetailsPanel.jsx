@@ -436,6 +436,7 @@ export default function OrderDetailsPanel({
   const [receiptPreview, setReceiptPreview] = useState(null);
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [waDraft, setWaDraft] = useState('');
+  const [extraProducts, setExtraProducts] = useState([]);
 
   useEffect(() => {
     if (!order) return;
@@ -446,6 +447,69 @@ export default function OrderDetailsPanel({
     setAdvanceInput(String(start));
     setPhoto(null);
   }, [order?.id, order?.advance_paid_amount, order?.delivery_charge, order?.delivery_area, order?.is_exclusive_order]);
+
+  // Fetch any ordered products not already in the Admin's loaded `products` list
+  useEffect(() => {
+    if (!order) return undefined;
+    let alive = true;
+    const parsedItems = (order.product_name || '').split(' + ').map(parseOrderLine);
+    let noteCart = [];
+    const noteMatch = String(order.customer_note || '').match(/Cart Items:\s*(\[[\s\S]*\])/i);
+    if (noteMatch) {
+      try { noteCart = JSON.parse(noteMatch[1]) || []; } catch (_) {}
+    }
+
+    const knownIds = new Set([...products, ...extraProducts].map((p) => String(p.id)));
+    const missingIds = new Set();
+    if (order.product_id && !knownIds.has(String(order.product_id))) {
+      missingIds.add(String(order.product_id));
+    }
+    parsedItems.forEach((it, idx) => {
+      if (it.pid && !knownIds.has(String(it.pid))) missingIds.add(String(it.pid));
+      if (noteCart[idx]?.id && !knownIds.has(String(noteCart[idx].id))) missingIds.add(String(noteCart[idx].id));
+    });
+
+    const base = (!API_URL || API_URL === '/') ? '' : String(API_URL).replace(/\/$/, '');
+    const mergeFetched = (rows) => {
+      if (!alive || !Array.isArray(rows) || !rows.length) return;
+      setExtraProducts((prev) => {
+        const seen = new Set(prev.map((p) => String(p.id)));
+        const next = [...prev];
+        for (const r of rows) {
+          if (r?.id && !seen.has(String(r.id))) {
+            seen.add(String(r.id));
+            next.push(r);
+          }
+        }
+        return next;
+      });
+    };
+
+    if (missingIds.size > 0) {
+      fetch(`${base}/api/products?ids=${encodeURIComponent([...missingIds].join(','))}&status=all`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => mergeFetched(json?.data))
+        .catch(() => {});
+    }
+
+    // Fallback: for legacy orders without PID, fetch exact-name matches if not in memory
+    const knownNames = new Set(
+      [...products, ...extraProducts].map((p) => String(p.name || '').trim().toLowerCase())
+    );
+    const missingNames = parsedItems
+      .filter((it, idx) => !it.pid && !(idx === 0 && order.product_id) && it.name && !knownNames.has(it.name.trim().toLowerCase()))
+      .map((it) => it.name.trim())
+      .slice(0, 4);
+
+    missingNames.forEach((name) => {
+      fetch(`${base}/api/products?search=${encodeURIComponent(name)}&status=all&limit=5`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => mergeFetched(json?.data))
+        .catch(() => {});
+    });
+
+    return () => { alive = false; };
+  }, [order?.id, order?.product_id, order?.product_name, order?.customer_note, products]);
 
   useEffect(() => {
     if (!photo) return undefined;
@@ -541,12 +605,28 @@ export default function OrderDetailsPanel({
     }
   };
 
-  const findProduct = (item, idx) =>
-    products.find((p) => item.pid && p.id == item.pid) ||
-    products.find((p) => p.id == order.product_id && idx === 0) ||
-    products.find((p) => item.sku && (p.platform_id == item.sku || p.serial_no == item.sku)) ||
-    products.find((p) => p.name === item.name) ||
-    products.find((p) => p.name && item.name && p.name.toLowerCase().includes(item.name.toLowerCase()));
+  const allProducts = [...products, ...extraProducts];
+  let noteCartItems = [];
+  const noteCartMatch = String(order.customer_note || '').match(/Cart Items:\s*(\[[\s\S]*\])/i);
+  if (noteCartMatch) {
+    try {
+      const parsed = JSON.parse(noteCartMatch[1]);
+      if (Array.isArray(parsed)) noteCartItems = parsed;
+    } catch (_) {}
+  }
+
+  const findProduct = (item, idx) => {
+    const noteId = noteCartItems[idx]?.id;
+    const cleanName = String(item.name || '').trim().toLowerCase();
+    return (
+      (item.pid && allProducts.find((p) => String(p.id) === String(item.pid))) ||
+      (noteId && allProducts.find((p) => String(p.id) === String(noteId))) ||
+      (idx === 0 && order.product_id && allProducts.find((p) => String(p.id) === String(order.product_id))) ||
+      (item.sku && allProducts.find((p) => p.platform_id == item.sku || p.serial_no == item.sku)) ||
+      (cleanName && allProducts.find((p) => String(p.name || '').trim().toLowerCase() === cleanName)) ||
+      null
+    );
+  };
 
   const contacted = isOrderContacted(order);
   const nearArea = orderNearArea(order);
@@ -594,7 +674,9 @@ export default function OrderDetailsPanel({
       const p = findProduct(item, idx);
       const orderedColor = item.color || (idx === 0 ? order.color : null);
       const photos = productPhotosPreferColor(p, orderedColor);
-      const imageUrl = photos[0] ? getOptimizedUrl(photos[0], mediaSizes.thumbnail) : null;
+      const fallbackImg = !photos.length && noteCartItems[idx]?.image ? noteCartItems[idx].image : null;
+      const chosenPhoto = photos[0] || fallbackImg;
+      const imageUrl = chosenPhoto ? getOptimizedUrl(chosenPhoto, mediaSizes.thumbnail) : null;
       return {
         name: item.name,
         color: orderedColor || null,
@@ -956,8 +1038,11 @@ export default function OrderDetailsPanel({
             {items.map((item, idx) => {
               const p = findProduct(item, idx);
               const orderedColor = item.color || (idx === 0 ? order.color : null);
-              const photos = productPhotosPreferColor(p, orderedColor);
-              const thumb = getOptimizedUrl(photos[0], mediaSizes.thumbnail);
+              const rawPhotos = productPhotosPreferColor(p, orderedColor);
+              const photos = rawPhotos.length
+                ? rawPhotos
+                : (noteCartItems[idx]?.image ? [noteCartItems[idx].image] : []);
+              const thumb = photos[0] ? getOptimizedUrl(photos[0], mediaSizes.thumbnail) : '';
               const openPhoto = () => {
                 if (!photos.length) return;
                 setPhoto({ name: item.name, images: photos, index: 0 });

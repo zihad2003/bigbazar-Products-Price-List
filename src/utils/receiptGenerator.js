@@ -152,8 +152,8 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   const itemLayouts = items.map((item) => {
     mCtx.font = `700 14px ${FONT}`;
-    const nameLines = wrapText(mCtx, item.name || 'Product', CONTENT_W - 110, 2);
-    const rowH = Math.max(88, 28 + nameLines.length * 19 + 30);
+    const nameLines = wrapText(mCtx, item.name || 'Product', CONTENT_W - 150, 2);
+    const rowH = Math.max(114, 28 + nameLines.length * 19 + 30);
     return { ...item, nameLines, rowH };
   });
   const itemsTotalH = itemLayouts.reduce((sum, it) => sum + it.rowH, 0);
@@ -398,34 +398,34 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     ctx.strokeStyle = '#e2e8f0';
     ctx.strokeRect(PAD, rowY, CONTENT_W, item.rowH);
 
-    // Product thumbnail
-    const imgSize = 62;
+    // Product thumbnail (enlarged for crisp mobile & WhatsApp readability)
+    const imgSize = 92;
     const imgX = PAD + 14;
     const imgY = rowY + (item.rowH - imgSize) / 2;
     const img = loadedImages[idx];
 
     if (img) {
-      drawCoverImage(ctx, img, imgX, imgY, imgSize, imgSize, 8);
+      drawCoverImage(ctx, img, imgX, imgY, imgSize, imgSize, 10);
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1;
-      roundRect(ctx, imgX, imgY, imgSize, imgSize, 8);
+      roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
       ctx.stroke();
     } else {
       ctx.fillStyle = '#f1f5f9';
-      roundRect(ctx, imgX, imgY, imgSize, imgSize, 8);
+      roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
       ctx.fill();
       ctx.strokeStyle = '#cbd5e1';
       ctx.stroke();
       ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 12px ${FONT}`;
+      ctx.font = `700 13px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.fillText(`#${item.serialNo || idx + 1}`, imgX + imgSize / 2, imgY + imgSize / 2 + 4);
       ctx.textAlign = 'left';
     }
 
     // Product name
-    let textY = rowY + 26;
-    const textX = imgX + imgSize + 16;
+    let textY = rowY + 30;
+    const textX = imgX + imgSize + 18;
     ctx.fillStyle = '#0f172a';
     ctx.font = `700 14px ${FONT}`;
     item.nameLines.forEach((line) => {
