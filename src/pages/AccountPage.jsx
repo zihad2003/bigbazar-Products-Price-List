@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -661,12 +661,12 @@ export default function AccountPage() {
                   </div>
                   <div className="flex items-center justify-between mt-3 pt-3 border-t border-[var(--border-color)]">
                     <span className="text-sm font-bold text-content-primary">
-                      ৳{Number(order.total_amount || 0).toLocaleString()}
+                      Tk{Number(order.total_amount || 0).toLocaleString()}
                     </span>
                     <span className="text-xs text-content-muted">
                       {order.delivery_area === 'mirsarai'
                         ? (language === 'bn' ? 'ফ্রি ডেলিভারি' : 'Free Delivery')
-                        : `${language === 'bn' ? 'ডেলিভারি' : 'Delivery'}: ৳${order.delivery_charge || 0}`}
+                        : `${language === 'bn' ? 'ডেলিভারি' : 'Delivery'}: Tk${order.delivery_charge || 0}`}
                     </span>
                   </div>
                 </div>

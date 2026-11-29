@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Shared SEO helpers for product + listing pages (Bangla-first ranking).
  */
 
@@ -52,7 +52,7 @@ export function buildProductSeo(product, { origin = '', language = 'bn' } = {}) 
   const cat = product.category || '';
   const sub = product.subcategory || '';
   const price = product.price != null ? Number(product.price) : null;
-  const priceBit = price != null && !Number.isNaN(price) ? `৳${Math.round(price)}` : '';
+  const priceBit = price != null && !Number.isNaN(price) ? `Tk${Math.round(price)}` : '';
 
   // Search snippets stay English regardless of UI language so titles read consistently
   const title = `${name}${priceBit ? ` ${priceBit}` : ''} | ${STORE_EN}`;

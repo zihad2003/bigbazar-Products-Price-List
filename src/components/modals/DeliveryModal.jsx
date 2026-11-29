@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Truck, MapPin, CreditCard, AlertCircle, CheckCircle2, ShoppingBag, User, Phone, Home, Copy, Check, Wallet, ChevronDown, Star, AlertTriangle, Search, Gift, Mail } from 'lucide-react';
 import { bigBazarApi } from '../../api/client';
@@ -122,7 +122,7 @@ const DeliveryModal = ({ isOpen, onClose, product, contactInfo, selectedSize: pr
         if (formData.paymentMethod === 'cod' && advanceAmount > 0 && !formData.senderNumber) {
             const prefix = isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম' : 'Advance') : 
                           (isConfirmationFee ? (language === 'bn' ? 'অর্ডার কনফার্মেশন ফি' : 'Order Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'));
-            setError(language === 'bn' ? `${prefix} ৳${advanceAmount} বিকাশে পাঠিয়ে প্রেরকের নম্বরটি দিন।` : `Send ${prefix} ৳${advanceAmount} via bKash and provide sender number.`);
+            setError(language === 'bn' ? `${prefix} Tk${advanceAmount} বিকাশে পাঠিয়ে প্রেরকের নম্বরটি দিন।` : `Send ${prefix} Tk${advanceAmount} via bKash and provide sender number.`);
             return;
         }
 
@@ -326,15 +326,15 @@ const DeliveryModal = ({ isOpen, onClose, product, contactInfo, selectedSize: pr
                                 <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 space-y-3">
                                    <div className="flex justify-between text-xs">
                                       <span className="font-medium text-neutral-500">{product.name}</span>
-                                      <span className="font-black">৳{product.price}</span>
+                                      <span className="font-black">Tk{product.price}</span>
                                    </div>
                                    <div className="flex justify-between text-xs">
                                       <span className="font-medium text-neutral-500">{language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'}</span>
-                                      <span className="font-black">৳{deliveryCharge}</span>
+                                      <span className="font-black">Tk{deliveryCharge}</span>
                                    </div>
                                    <div className="pt-2 border-t border-neutral-200 flex justify-between items-baseline">
                                       <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">{language === 'bn' ? 'মমোট বিল' : 'Grand Total'}</span>
-                                      <span className="text-2xl font-black text-[#ce112d] italic">৳{calculateTotal()}</span>
+                                      <span className="text-2xl font-black text-[#ce112d] italic">Tk{calculateTotal()}</span>
                                    </div>
                                 </div>
                            </div>
@@ -603,20 +603,20 @@ const DeliveryModal = ({ isOpen, onClose, product, contactInfo, selectedSize: pr
                                 <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>{language === 'bn' ? 'পণ্যের দাম' : 'Product Price'}</span>
                                 <div className="flex items-center gap-2">
                                     {product.original_price && product.original_price > product.price && (
-                                        <span className="text-neutral-500 line-through text-xs font-bold">৳{product.original_price}</span>
+                                        <span className="text-neutral-500 line-through text-xs font-bold">Tk{product.original_price}</span>
                                     )}
-                                    <span className="font-black" style={{ color: 'var(--text-primary)' }}>৳{product.price}</span>
+                                    <span className="font-black" style={{ color: 'var(--text-primary)' }}>Tk{product.price}</span>
                                 </div>
                             </div>
                             <div className="flex justify-between items-center text-sm">
                                 <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>{t('delivery_charge')}</span>
                                 <span className="font-black" style={{ color: deliveryInfo?.charge === 0 ? '#22c55e' : 'var(--text-primary)' }}>
-                                    {deliveryInfo ? (deliveryInfo.charge === 0 ? (language === 'bn' ? 'ফ্রি' : 'Free') : `৳${deliveryInfo.charge}`) : '—'}
+                                    {deliveryInfo ? (deliveryInfo.charge === 0 ? (language === 'bn' ? 'ফ্রি' : 'Free') : `Tk${deliveryInfo.charge}`) : '—'}
                                 </span>
                             </div>
                             <div className="flex justify-between items-center pt-2.5 border-t" style={{ borderColor: 'var(--border-color)' }}>
                                 <span className="text-sm font-black text-[#ce112d] italic">{language === 'bn' ? 'সর্বমোট' : 'Grand Total'}</span>
-                                <span className="text-xl font-black text-[#ce112d]">৳{calculateTotal()}</span>
+                                <span className="text-xl font-black text-[#ce112d]">Tk{calculateTotal()}</span>
                             </div>
                         </div>
 
@@ -653,8 +653,8 @@ const DeliveryModal = ({ isOpen, onClose, product, contactInfo, selectedSize: pr
                                 <div className="bg-[#ce112d]/5 border border-[#ce112d]/10 rounded-xl p-3 space-y-3">
                                     <p className="text-[11px] leading-relaxed font-medium" style={{ color: 'var(--text-secondary)' }}>
                                         {formData.paymentMethod === 'cod' && advanceAmount > 0
-                                            ? <>{isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম পেমেন্ট' : 'Advance Payment') : (isConfirmationFee ? (language === 'bn' ? 'কনফার্মেশন ফি' : 'Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'))} <strong className="text-[#ce112d]">৳{advanceAmount}</strong> {language === 'bn' ? `বিকাশে সেন্ড মানি করুন। বাকি ৳${calculateTotal() - advanceAmount} হাতে পেতে দিবেন।` : `Send money via bKash. Pay due ৳${calculateTotal() - advanceAmount} on delivery.`}</>
-                                            : <>{language === 'bn' ? 'সম্পূর্ণ টাকা' : 'Total Amount'} <strong className="text-[#ce112d]">৳{calculateTotal()}</strong> {language === 'bn' ? 'বিকাশে সেন্ড মানি করুন।' : 'Send money via bKash.'}</>}
+                                            ? <>{isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম পেমেন্ট' : 'Advance Payment') : (isConfirmationFee ? (language === 'bn' ? 'কনফার্মেশন ফি' : 'Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'))} <strong className="text-[#ce112d]">Tk{advanceAmount}</strong> {language === 'bn' ? `বিকাশে সেন্ড মানি করুন। বাকি Tk${calculateTotal() - advanceAmount} হাতে পেতে দিবেন।` : `Send money via bKash. Pay due Tk${calculateTotal() - advanceAmount} on delivery.`}</>
+                                            : <>{language === 'bn' ? 'সম্পূর্ণ টাকা' : 'Total Amount'} <strong className="text-[#ce112d]">Tk{calculateTotal()}</strong> {language === 'bn' ? 'বিকাশে সেন্ড মানি করুন।' : 'Send money via bKash.'}</>}
                                     </p>
                                     <div className="flex items-center gap-2">
                                         <span className="text-[9px] font-black text-[#ce112d] whitespace-nowrap">{language === 'bn' ? 'বিকাশ:' : 'bKash:'}</span>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, ShoppingBag, Truck, CreditCard, CheckCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -420,7 +420,7 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
                                   </span>
                                   {latestProd.price > 0 && (
                                     <span className="text-[11px] font-black text-white">
-                                      ৳{Math.round(latestProd.price).toLocaleString('en-US')}
+                                      Tk{Math.round(latestProd.price).toLocaleString('en-US')}
                                     </span>
                                   )}
                                 </div>

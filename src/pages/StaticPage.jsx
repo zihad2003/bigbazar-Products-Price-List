@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+﻿import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft, MapPin, Phone, Mail, MessageCircle, Clock,
@@ -29,8 +29,8 @@ const FAQ_ITEMS = [
   {
     q: { bn: 'ডেলিভারি চার্জ কত?', en: 'What are the delivery charges?' },
     a: {
-      bn: 'মীরসরাই: ফ্রি · চট্টগ্রাম জেলা: ৳১০০ (১–২ দিন) · দেশের অন্যান্য: ৳১৫০ (২–৫ দিন)। ওজন বেশি হলে আগে জানানো হবে।',
-      en: 'Mirsharai: Free · Chattogram district: ৳100 (1–2 days) · Rest of Bangladesh: ৳150 (2–5 days). Extra weight is confirmed before shipping.',
+      bn: 'মীরসরাই: ফ্রি · চট্টগ্রাম জেলা: Tk১০০ (১–২ দিন) · দেশের অন্যান্য: Tk১৫০ (২–৫ দিন)। ওজন বেশি হলে আগে জানানো হবে।',
+      en: 'Mirsharai: Free · Chattogram district: Tk100 (1–2 days) · Rest of Bangladesh: Tk150 (2–5 days). Extra weight is confirmed before shipping.',
     },
   },
   {
@@ -244,17 +244,17 @@ function buildPages(lang) {
                   title: pick(lang, 'মীরসরাই', 'Mirsharai'),
                   desc: pick(
                     lang,
-                    'ফ্রি ডেলিভারি · কনফার্মেশন ফি ৳১০০ অগ্রিম (মোট বিল থেকে বাদ) · ১–২ দিন',
-                    'Free delivery · ৳100 confirmation fee in advance (adjusted from total) · 1–2 days',
+                    'ফ্রি ডেলিভারি · কনফার্মেশন ফি Tk১০০ অগ্রিম (মোট বিল থেকে বাদ) · ১–২ দিন',
+                    'Free delivery · Tk100 confirmation fee in advance (adjusted from total) · 1–2 days',
                   ),
                 },
                 {
                   title: pick(lang, 'চট্টগ্রাম জেলা', 'Chattogram district'),
-                  desc: pick(lang, 'ডেলিভারি ৳১০০ · সাধারণত ১–২ কার্যদিবস', 'Delivery ৳100 · usually 1–2 business days'),
+                  desc: pick(lang, 'ডেলিভারি Tk১০০ · সাধারণত ১–২ কার্যদিবস', 'Delivery Tk100 · usually 1–2 business days'),
                 },
                 {
                   title: pick(lang, 'সারা দেশ', 'Nationwide'),
-                  desc: pick(lang, 'ডেলিভারি ৳১৫০ · সাধারণত ২–৫ কার্যদিবস', 'Delivery ৳150 · usually 2–5 business days'),
+                  desc: pick(lang, 'ডেলিভারি Tk১৫০ · সাধারণত ২–৫ কার্যদিবস', 'Delivery Tk150 · usually 2–5 business days'),
                 },
               ].map((z) => (
                 <div key={z.title} className="py-8 sm:py-10 px-2 sm:px-6 text-center sm:text-left">

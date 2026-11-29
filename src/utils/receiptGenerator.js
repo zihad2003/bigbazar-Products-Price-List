@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Standard Order Receipt Image Generator (HTML5 Canvas -> PNG)
  * Produces a crisp, high-DPI cash memo / order receipt image with product photos,
  * customer/delivery info, and payment breakdown suitable for WhatsApp & printing.
@@ -114,7 +114,7 @@ function drawCoverImage(ctx, img, x, y, w, h, r = 8) {
 
 function formatTaka(amount) {
   const num = Math.round(Number(amount) || 0);
-  return `৳${num.toLocaleString('en-US')}`;
+  return `Tk${num.toLocaleString('en-US')}`;
 }
 
 /**

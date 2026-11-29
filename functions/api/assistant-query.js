@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Shared customer-query routing for Big Bazar assistant.
  * Used by production Cloudflare Function and Vite local middleware.
  */
@@ -141,19 +141,19 @@ export function resolveFaqReply(userMessage, lang = 'bn') {
     if (/mirsarai|মীরসরাই|baraiyarhat|বারইয়ারহাট|বারইয়ারহাট/.test(lower)) {
       const a = DELIVERY_AREAS.mirsarai;
       return lang === 'en'
-        ? `${a.name}: Free home delivery (৳${a.advance} confirmation fee in advance, adjusted from total). Usually ${a.days}.`
-        : `মীরসরাই উপজেলায় সম্পূর্ণ ফ্রি হোম ডেলিভারি (৳${a.advance} কনফার্মেশন ফি অগ্রিম, মোট বিল থেকে বাদ)। সাধারণত ${a.days}।`;
+        ? `${a.name}: Free home delivery (Tk${a.advance} confirmation fee in advance, adjusted from total). Usually ${a.days}.`
+        : `মীরসরাই উপজেলায় সম্পূর্ণ ফ্রি হোম ডেলিভারি (Tk${a.advance} কনফার্মেশন ফি অগ্রিম, মোট বিল থেকে বাদ)। সাধারণত ${a.days}।`;
     }
     if (/chittagong|chattogram|চট্টগ্রাম/.test(lower) && !/mirsarai|মীরসরাই/.test(lower)) {
       const a = DELIVERY_AREAS.chittagong;
       return lang === 'en'
-        ? `Chattogram district delivery: ৳${a.charge} (${a.days}).`
-        : `চট্টগ্রাম জেলায় ডেলিভারি চার্জ ৳${a.charge} (${a.days})।`;
+        ? `Chattogram district delivery: Tk${a.charge} (${a.days}).`
+        : `চট্টগ্রাম জেলায় ডেলিভারি চার্জ Tk${a.charge} (${a.days})।`;
     }
     if (/dhaka|ঢাকা|feni|ফেনী|cumilla|কুমিল্লা|sylhet|সিলেট/.test(lower)) {
       return lang === 'en'
-        ? `Outside Chattogram: ৳150 delivery (2–5 days), cash on delivery available after advance confirmation.`
-        : `চট্টগ্রামের বাইরে ডেলিভারি চার্জ ৳১৫০ (২–৫ দিন)। অগ্রিম কনফার্মেশনের পর ক্যাশ অন ডেলিভারি পাওয়া যায়।`;
+        ? `Outside Chattogram: Tk150 delivery (2–5 days), cash on delivery available after advance confirmation.`
+        : `চট্টগ্রামের বাইরে ডেলিভারি চার্জ Tk১৫০ (২–৫ দিন)। অগ্রিম কনফার্মেশনের পর ক্যাশ অন ডেলিভারি পাওয়া যায়।`;
     }
   }
 
@@ -208,7 +208,7 @@ export function getSmartFallbackReply(lowerMsg, lang = 'bn') {
   if (/delivery|charge|deli|ডেলিভারি|খরচ/i.test(norm)) {
     return bn
       ? 'মীরসরাই উপজেলায় হোম ডেলিভারি সম্পূর্ণ ফ্রি! চট্টগ্রাম জেলায় ১০০ টাকা এবং সারা বাংলাদেশে ১৫০ টাকা ডেলিভারি চার্জ প্রযোজ্য।'
-      : 'Mirsarai: free delivery. Chattogram district: ৳100. Rest of Bangladesh: ৳150.';
+      : 'Mirsarai: free delivery. Chattogram district: Tk100. Rest of Bangladesh: Tk150.';
   }
   if (/quality|original|fabric|কোয়ালিটি|ফেব্রিক/i.test(norm)) {
     return bn

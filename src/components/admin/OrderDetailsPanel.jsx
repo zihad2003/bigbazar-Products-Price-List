@@ -1,6 +1,6 @@
 import {
   User, Phone, MessageSquare, MapPin, Copy, Trash2, X, Check, Image as ImageIcon, Truck, RefreshCw, ExternalLink,
-  ShieldCheck, ShieldAlert, ShieldX, Gift, MessageCircle, ChevronDown, Package, Mail, Receipt,
+  ShieldCheck, ShieldAlert, ShieldX, Gift, MessageCircle, ChevronDown, Package, Mail, Receipt, Pencil,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -192,7 +192,7 @@ function PreviousOrdersHistory({ orderId }) {
           { label: 'Orders', value: summary.total },
           { label: 'Delivered', value: summary.delivered },
           { label: 'Canceled', value: summary.canceled },
-          { label: 'Spent', value: `৳${Math.round(summary.spent || 0).toLocaleString()}` },
+          { label: 'Spent', value: `Tk${Math.round(summary.spent || 0).toLocaleString()}` },
         ].map((card) => (
           <div key={card.label} className="rounded-md bg-black/30 border border-white/10 px-2.5 py-2">
             <p className="text-[9px] text-zinc-500 uppercase tracking-wider">{card.label}</p>
@@ -243,7 +243,7 @@ function PreviousOrdersHistory({ orderId }) {
                   <p className="text-[10px] text-zinc-500 mt-0.5 truncate">
                     {past.created_at ? new Date(past.created_at).toLocaleDateString() : '—'}
                     {past.delivery_area ? ` · ${past.delivery_area}` : ''}
-                    {Number.isFinite(amount) ? ` · ৳${amount.toLocaleString()}` : ''}
+                    {Number.isFinite(amount) ? ` · Tk${amount.toLocaleString()}` : ''}
                   </p>
                 </div>
                 <ChevronDown size={14} className={`text-zinc-500 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -437,6 +437,9 @@ export default function OrderDetailsPanel({
   const [waModalOpen, setWaModalOpen] = useState(false);
   const [waDraft, setWaDraft] = useState('');
   const [extraProducts, setExtraProducts] = useState([]);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editForm, setEditForm] = useState({});
 
   useEffect(() => {
     if (!order) return;
@@ -551,7 +554,7 @@ export default function OrderDetailsPanel({
   const isModal = variant === 'modal';
 
   const bookSteadfast = async () => {
-    if (!window.confirm(`Book Steadfast courier for #${ref}?\nCOD: ৳${due}`)) return;
+    if (!window.confirm(`Book Steadfast courier for #${ref}?\nCOD: Tk${due}`)) return;
     setSfBusy(true);
     setSfMsg('');
     try {
@@ -652,9 +655,9 @@ export default function OrderDetailsPanel({
       `*পণ্যসমূহ:*`,
       ...productLines,
       ``,
-      `*মোট মূল্য:* ৳${Math.round(total).toLocaleString('en-US')}`,
-      shownAdvance > 0 && !refunded ? `*অগ্রিম পরিশোধিত:* ৳${Math.round(shownAdvance).toLocaleString('en-US')}` : null,
-      shownAdvance > 0 && !refunded ? `*ডেলিভারির সময় বাকি:* ৳${Math.round(due).toLocaleString('en-US')}` : null,
+      `*মোট মূল্য:* Tk${Math.round(total).toLocaleString('en-US')}`,
+      shownAdvance > 0 && !refunded ? `*অগ্রিম পরিশোধিত:* Tk${Math.round(shownAdvance).toLocaleString('en-US')}` : null,
+      shownAdvance > 0 && !refunded ? `*ডেলিভারির সময় বাকি:* Tk${Math.round(due).toLocaleString('en-US')}` : null,
       `*ডেলিভারি ঠিকানা:* ${addrText}`,
       ``,
       order.track_code ? `ট্র্যাক কোড: ${order.track_code}` : null,
@@ -666,6 +669,62 @@ export default function OrderDetailsPanel({
   const openWaConfirmModal = () => {
     setWaDraft(buildWaConfirmationMessage());
     setWaModalOpen(true);
+  };
+
+  const openEditModal = () => {
+    setEditForm({
+      customer_name: order.customer_name || '',
+      customer_phone: order.customer_phone || '',
+      customer_email: order.customer_email || '',
+      delivery_area: order.delivery_area || 'outside',
+      customer_address: order.customer_address || '',
+      product_price: Number(order.product_price || 0),
+      delivery_charge: Number(order.delivery_charge || 0),
+      total_amount: Number(orderTotal(order) || 0),
+      recipient_name: order.recipient_name || '',
+      recipient_phone: order.recipient_phone || '',
+    });
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!order?.id || editBusy) return;
+    setEditBusy(true);
+    try {
+      const productPrice = Math.max(0, Number(editForm.product_price) || 0);
+      const deliveryCharge = Math.max(0, Number(editForm.delivery_charge) || 0);
+      const totalAmount = Math.max(0, Number(editForm.total_amount) || (productPrice + deliveryCharge));
+      const payload = {
+        customer_name: String(editForm.customer_name || '').trim(),
+        customer_phone: String(editForm.customer_phone || '').trim(),
+        customer_email: String(editForm.customer_email || '').trim(),
+        delivery_area: String(editForm.delivery_area || 'outside').trim(),
+        customer_address: String(editForm.customer_address || '').trim(),
+        product_price: productPrice,
+        delivery_charge: deliveryCharge,
+        total_amount: totalAmount,
+        recipient_name: editForm.recipient_name || null,
+        recipient_phone: editForm.recipient_phone || null,
+      };
+      const base = (!API_URL || API_URL === '/') ? '' : String(API_URL).replace(/\/$/, '');
+      const res = await fetch(`${base}/api/orders/${order.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Failed to update order');
+      onOrderPatched?.({ ...order, ...payload });
+      setEditOpen(false);
+    } catch (err) {
+      alert(err?.message || 'Could not update order info');
+    } finally {
+      setEditBusy(false);
+    }
   };
 
   const buildReceiptPayload = () => {
@@ -806,7 +865,7 @@ export default function OrderDetailsPanel({
   return (
     <div className={`flex flex-col bg-[#0a0a0c] ${isModal ? 'h-full max-h-[100dvh] md:max-h-[90vh]' : 'h-full'}`}>
       {/* Header */}
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 md:px-5 py-3.5 border-b border-white/10 bg-black/30">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-4 md:px-5 py-3.5 border-b border-white/10 bg-black/30">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-white">
             Order <span className="text-[#ce112d]">#{ref}</span>
@@ -832,7 +891,16 @@ export default function OrderDetailsPanel({
             )}
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={openEditModal}
+            className="h-9 px-2.5 rounded-lg text-[11px] font-medium border border-white/10 bg-white/5 text-zinc-200 hover:text-white hover:border-white/25 transition-colors inline-flex items-center gap-1.5"
+            title="Edit customer & order info"
+          >
+            <Pencil size={12} />
+            Edit
+          </button>
           <button
             type="button"
             disabled={contactBusy}
@@ -950,22 +1018,12 @@ export default function OrderDetailsPanel({
                 <Mail size={10} /> Email
               </p>
               {order.customer_email ? (
-                <div className="flex items-center gap-2">
-                  <a
-                    href={`mailto:${order.customer_email}`}
-                    className="text-sm font-semibold text-white hover:text-[#ce112d] truncate flex-1"
-                  >
-                    {order.customer_email}
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => onCopy?.(order.customer_email, 'Email')}
-                    className="w-8 h-8 rounded-md bg-white/5 text-zinc-400 border border-white/10 flex items-center justify-center hover:text-white"
-                    title="Copy email"
-                  >
-                    <Copy size={12} />
-                  </button>
-                </div>
+                <a
+                  href={`mailto:${order.customer_email}`}
+                  className="text-sm font-semibold text-white hover:text-[#ce112d] truncate block"
+                >
+                  {order.customer_email}
+                </a>
               ) : (
                 <p className="text-sm text-zinc-500">Not provided</p>
               )}
@@ -1001,13 +1059,6 @@ export default function OrderDetailsPanel({
               <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
                 <MapPin size={12} /> Delivery
               </div>
-              <button
-                type="button"
-                onClick={() => onCopy?.([addressParts.street, addressParts.selected].filter(Boolean).join(', '), 'Address')}
-                className="text-[10px] font-medium text-[#ce112d] hover:underline flex items-center gap-1"
-              >
-                <Copy size={11} /> Copy
-              </button>
             </div>
             <div>
               <p className="text-[10px] text-zinc-500 mb-0.5">Area</p>
@@ -1095,12 +1146,12 @@ export default function OrderDetailsPanel({
         <section className="rounded-lg border border-white/10 bg-black/30 p-3.5 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { label: 'Product', value: `৳${Number(order.product_price || 0).toLocaleString()}` },
-              { label: 'Delivery', value: `৳${parseFloat(order.delivery_charge) || 0}` },
-              { label: 'Total', value: `৳${total.toLocaleString()}`, accent: true },
+              { label: 'Product', value: `Tk${Number(order.product_price || 0).toLocaleString()}` },
+              { label: 'Delivery', value: `Tk${(parseFloat(order.delivery_charge) || 0).toLocaleString()}` },
+              { label: 'Total', value: `Tk${total.toLocaleString()}`, accent: true },
               {
                 label: refunded ? 'Advance (refunded)' : 'Advance',
-                value: `৳${shownAdvance}`,
+                value: `Tk${Number(shownAdvance).toLocaleString()}`,
                 accent: true,
               },
             ].map((cell) => (
@@ -1117,12 +1168,12 @@ export default function OrderDetailsPanel({
                 {refunded ? 'Held advance' : 'Due on delivery'}
               </p>
               <p className="mt-1 text-[1.75rem] leading-none font-bold text-white whitespace-nowrap">
-                ৳{(refunded ? shownAdvance : due).toLocaleString()}
+                Tk{(refunded ? shownAdvance : due).toLocaleString()}
               </p>
               <p className="text-[11px] text-white/80 mt-2">
                 {refunded
                   ? 'অ্যাডভান্স ফেরত দেওয়া হয়েছে — money no longer held'
-                  : `Total ৳${total.toLocaleString()}`}
+                  : `Total Tk${total.toLocaleString()}`}
               </p>
               <div className="mt-3 pt-3 border-t border-white/25 flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -1171,13 +1222,13 @@ export default function OrderDetailsPanel({
                     onChange={(e) => setAdvanceInput(e.target.value)}
                     className="h-10 w-full rounded-md bg-white text-neutral-900 px-3 text-sm font-semibold outline-none"
                   />
-                  <p className="text-[10px] text-white/75 leading-snug">Usual for this order: ৳{suggested}. Type what arrived.</p>
+                  <p className="text-[10px] text-white/75 leading-snug">Usual: Tk{suggested}. Enter 0 to confirm COD (Tk0 advance).</p>
                   <button
                     type="button"
                     disabled={savingAdvance}
                     onClick={async () => {
                       const n = Number(advanceInput);
-                      if (!Number.isFinite(n) || n <= 0) return;
+                      if (advanceInput === '' || !Number.isFinite(n) || n < 0) return;
                       setSavingAdvance(true);
                       try {
                         await onRecordAdvance?.(order, Math.round(n));
@@ -1287,7 +1338,7 @@ export default function OrderDetailsPanel({
               className="w-full h-10 rounded-lg text-[12px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Truck size={14} />
-              {sfBusy ? 'Booking…' : `Book courier · COD ৳${due}`}
+              {sfBusy ? 'Booking…' : `Book courier · COD Tk${due}`}
             </button>
           )}
           {sfMsg && <p className="text-[11px] text-zinc-400 leading-snug">{sfMsg}</p>}
@@ -1502,6 +1553,170 @@ export default function OrderDetailsPanel({
               )}
             </div>
           </div>
+        </div>,
+        document.body
+      )}
+
+      {editOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[3160] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setEditOpen(false)}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl bg-[#121215] border border-white/15 p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="text-base font-semibold text-white flex items-center gap-2">
+                <Pencil size={15} className="text-[#ce112d]" />
+                Edit Order #{ref} Info
+              </h4>
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Customer Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.customer_name ?? ''}
+                  onChange={(e) => setEditForm((p) => ({ ...p, customer_name: e.target.value }))}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Customer Phone</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.customer_phone ?? ''}
+                  onChange={(e) => setEditForm((p) => ({ ...p, customer_phone: e.target.value }))}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Customer Email</label>
+                <input
+                  type="email"
+                  value={editForm.customer_email ?? ''}
+                  onChange={(e) => setEditForm((p) => ({ ...p, customer_email: e.target.value }))}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Delivery Area</label>
+                <select
+                  value={editForm.delivery_area ?? 'outside'}
+                  onChange={(e) => setEditForm((p) => ({ ...p, delivery_area: e.target.value }))}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                >
+                  <option value="mirsarai">Mirsarai</option>
+                  <option value="chattogram">Chattogram</option>
+                  <option value="outside">Outside Chattogram</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-400 mb-1">Delivery Address</label>
+              <textarea
+                rows={2}
+                required
+                value={editForm.customer_address ?? ''}
+                onChange={(e) => setEditForm((p) => ({ ...p, customer_address: e.target.value }))}
+                className="w-full rounded-xl bg-black border border-white/15 p-3 text-xs text-white outline-none focus:border-[#ce112d]"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Product Price (Tk)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.product_price ?? 0}
+                  onChange={(e) => {
+                    const pp = Number(e.target.value) || 0;
+                    const dc = Number(editForm.delivery_charge) || 0;
+                    setEditForm((p) => ({ ...p, product_price: pp, total_amount: pp + dc }));
+                  }}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Delivery (Tk)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.delivery_charge ?? 0}
+                  onChange={(e) => {
+                    const dc = Number(e.target.value) || 0;
+                    const pp = Number(editForm.product_price) || 0;
+                    setEditForm((p) => ({ ...p, delivery_charge: dc, total_amount: pp + dc }));
+                  }}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-400 mb-1">Total (Tk)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.total_amount ?? 0}
+                  onChange={(e) => setEditForm((p) => ({ ...p, total_amount: Number(e.target.value) || 0 }))}
+                  className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white font-semibold outline-none focus:border-[#ce112d]"
+                />
+              </div>
+            </div>
+
+            {(order.is_gift === true || order.is_gift === 1 || order.is_gift === '1') && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-white/10">
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-400 mb-1">Recipient Name</label>
+                  <input
+                    type="text"
+                    value={editForm.recipient_name ?? ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, recipient_name: e.target.value }))}
+                    className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-zinc-400 mb-1">Recipient Phone</label>
+                  <input
+                    type="text"
+                    value={editForm.recipient_phone ?? ''}
+                    onChange={(e) => setEditForm((p) => ({ ...p, recipient_phone: e.target.value }))}
+                    className="w-full h-10 rounded-xl bg-black border border-white/15 px-3 text-xs text-white outline-none focus:border-[#ce112d]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                className="h-10 px-4 rounded-xl text-xs font-semibold text-zinc-400 bg-white/5 hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={editBusy}
+                className="h-10 px-5 rounded-xl text-xs font-semibold bg-[#ce112d] hover:bg-[#b00e26] text-white disabled:opacity-60"
+              >
+                {editBusy ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>,
         document.body
       )}

@@ -9,8 +9,8 @@ import { getOptimizedUrl, mediaSizes } from '../../utils/media';
  * A wider desktop crop was cutting heads and the slogan.
  */
 const FRAME_CLASS = {
-  auto: 'aspect-[16/10] sm:aspect-[16/9] lg:aspect-[16/9] max-h-[52vh] sm:max-h-[56vh] lg:max-h-[680px]',
-  slim: 'aspect-[2/1] sm:aspect-[21/9] max-h-[42vh] lg:max-h-[400px]',
+  auto: 'h-[36vh] sm:h-[40vh] min-h-[210px] max-h-[420px]',
+  slim: 'h-[32vh] sm:h-[36vh] min-h-[190px] max-h-[360px]',
   fullscreen: 'aspect-[4/5] sm:aspect-[16/9] lg:aspect-[16/9] max-h-[70vh] lg:max-h-[620px]',
 };
 

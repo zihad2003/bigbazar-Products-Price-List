@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ShoppingBag, Package, Truck, CheckCircle2, AlertCircle, Clock, CreditCard, User, Phone, RefreshCw, LogIn } from 'lucide-react';
 import { API_URL, getCustomerToken, bigBazarApi } from '../../api/client';
@@ -329,22 +329,22 @@ const TrackOrderModal = ({ isOpen, onClose, onOpenAuth }) => {
                                                         <span className="font-bold opacity-70" style={{ color: 'var(--text-muted)' }}>
                                                             {language === 'bn' ? `আইটেম মূল্য (${(order.product_name || '').split(' + ').length} pcs)` : `Items (${(order.product_name || '').split(' + ').length} pcs)`}
                                                         </span>
-                                                        <span className="font-black" style={{ color: 'var(--text-primary)' }}>৳{order.product_price || (order.total_amount - (order.delivery_charge || 0))}</span>
+                                                        <span className="font-black" style={{ color: 'var(--text-primary)' }}>Tk{order.product_price || (order.total_amount - (order.delivery_charge || 0))}</span>
                                                     </div>
                                                     <div className="flex justify-between text-[10px] md:text-[11px]">
                                                         <span className="font-bold opacity-70" style={{ color: 'var(--text-muted)' }}>
                                                             {language === 'bn' ? `ডেলিভারি (${order.delivery_area || 'Outside'})` : `Delivery (${order.delivery_area || 'Outside'})`}
                                                         </span>
-                                                        <span className="font-black" style={{ color: 'var(--text-primary)' }}>৳{order.delivery_charge || 0}</span>
+                                                        <span className="font-black" style={{ color: 'var(--text-primary)' }}>Tk{order.delivery_charge || 0}</span>
                                                     </div>
                                                     <div className="flex justify-between items-center pt-2 mt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
                                                         <span className="text-[9px] md:text-[10px] font-black uppercase tracking-widest opacity-70" style={{ color: 'var(--text-muted)' }}>{language === 'bn' ? 'সর্বমোট' : 'Total'}</span>
-                                                        <span className="text-xs md:text-sm font-black text-[#ce112d] italic">৳{order.total_amount}</span>
+                                                        <span className="text-xs md:text-sm font-black text-[#ce112d] italic">Tk{order.total_amount}</span>
                                                     </div>
                                                     <div className="flex justify-between items-center mt-2 pt-2 border-t" style={{ borderColor: 'var(--border-color)' }}>
                                                         <span className="text-[9px] md:text-[10px] font-black uppercase tracking-widest text-[#ce112d]">{language === 'bn' ? 'ডেলিভারির সময় প্রদেয়' : 'Due on Delivery'}</span>
                                                         <span className="text-sm md:text-base font-black italic" style={{ color: 'var(--text-primary)' }}>
-                                                        ৳{(() => {
+                                                        Tk{(() => {
                                                             if (order.payment_status === 'Fully Paid') return 0;
                                                             if (!order.is_advance_paid) return order.total_amount;
                                                             const charge = parseFloat(order.delivery_charge) || 0;

@@ -1,4 +1,4 @@
-import { toBdWhatsAppNumber } from './phone';
+﻿import { toBdWhatsAppNumber } from './phone';
 
 export const generateWhatsAppLink = (product, phone, checkoutData = null) => {
   const waPhone = toBdWhatsAppNumber(phone);
@@ -32,7 +32,7 @@ export const generateOrderMessage = (product, checkoutData = null) => {
     message += `* Name: ${checkoutData.name}\n`;
     message += `* Phone: ${checkoutData.phone}\n`;
     message += `* Address: ${checkoutData.address}\n`;
-    message += `* Area: ${checkoutData.deliveryArea === 'mirsarai' ? 'মীরসরাই (Free)' : (checkoutData.deliveryArea === 'chattogram' ? 'চট্টগ্রাম (100৳)' : 'অন্যান্য (150৳+)')}\n`;
+    message += `* Area: ${checkoutData.deliveryArea === 'mirsarai' ? 'মীরসরাই (Free)' : (checkoutData.deliveryArea === 'chattogram' ? 'চট্টগ্রাম (100Tk)' : 'অন্যান্য (150Tk+)')}\n`;
   } else {
     message += `* Category: ${product.category || 'General'}\n`;
   }

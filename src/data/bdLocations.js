@@ -1,8 +1,8 @@
-// Bangladesh Delivery Zone Data
+﻿// Bangladesh Delivery Zone Data
 // Delivery charge logic:
 //   - চট্টগ্রাম জেলা, মীরসরাই উপজেলা → FREE
-//   - চট্টগ্রাম জেলা (অন্যান্য উপজেলা বা সিটি থানা) → ৳100
-//   - অন্য যেকোনো জেলা → ৳150+
+//   - চট্টগ্রাম জেলা (অন্যান্য উপজেলা বা সিটি থানা) → Tk100
+//   - অন্য যেকোনো জেলা → Tk150+
 
 import { districtLocalities } from './bdLocalities';
 import { placeNamesEn } from './bdPlaceNames';
@@ -147,7 +147,7 @@ export function getDeliveryInfo(district, upazila) {
         return { area: 'mirsarai', charge: 0, advance: 100, label: 'ফ্রি ডেলিভারি!' };
     }
     if (district === CHATTOGRAM_DISTRICT) {
-        return { area: 'chattogram', charge: 100, label: 'ডেলিভারি চার্জ: ৳১০০' };
+        return { area: 'chattogram', charge: 100, label: 'ডেলিভারি চার্জ: Tk১০০' };
     }
-    return { area: 'outside', charge: 150, label: 'ডেলিভারি চার্জ: ৳১৫০' };
+    return { area: 'outside', charge: 150, label: 'ডেলিভারি চার্জ: Tk১৫০' };
 }

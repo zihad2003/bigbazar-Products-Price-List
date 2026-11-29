@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Truck, RefreshCw, Search, Wallet, RotateCcw, Package, BarChart3 } from 'lucide-react';
 import { API_URL, getToken } from '../../api/client';
 
@@ -37,7 +37,7 @@ async function sfFetch(path, options = {}) {
 function balanceAmount(data) {
   const raw = data?.current_balance ?? data?.balance ?? data?.data?.current_balance ?? data?.data?.balance;
   if (raw == null || raw === '') return '—';
-  return `৳${raw}`;
+  return `Tk${raw}`;
 }
 
 function deliveryStatus(status) {
@@ -402,7 +402,7 @@ export default function AdminSteadfast() {
                   {payouts.map((item, index) => (
                     <tr key={rowId(item, index)} className="border-b border-white/[0.04] text-zinc-200">
                       <td className="px-3 py-2">{item.payment_id || item.id || '—'}</td>
-                      <td className="px-3 py-2">৳{item.amount ?? item.total ?? '—'}</td>
+                      <td className="px-3 py-2">Tk{item.amount ?? item.total ?? '—'}</td>
                       <td className="px-3 py-2">{item.status_label || item.status || '—'}</td>
                       <td className="px-3 py-2 text-right">
                         <button type="button" onClick={() => openPayout(item)} className="text-[#ce112d] font-semibold">Parcels</button>
@@ -519,7 +519,7 @@ const REPORT_CARDS = [
 ];
 
 function taka(amount) {
-  return `৳${(Number(amount) || 0).toLocaleString('en-BD')}`;
+  return `Tk${(Number(amount) || 0).toLocaleString('en-BD')}`;
 }
 
 function SteadfastReport({ nonce }) {

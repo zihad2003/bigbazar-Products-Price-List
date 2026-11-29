@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShoppingBag, Truck, CreditCard, Check, Share2, Award, Zap, AlertCircle, ShoppingCart, MessageCircle, X, Lightbulb, ChevronRight } from 'lucide-react';
@@ -477,7 +477,7 @@ export default function ProductDetails({ hasOpenModal = false }) {
 
         const orderText = `আসসালামু আলাইকুম! আমি এই পণ্যটি অর্ডার করতে চাই:\n\n` +
             `• পণ্য: ${product.name}\n` +
-            `• মূল্য: ৳${price}\n` +
+            `• মূল্য: Tk${price}\n` +
             (selectedColor ? `• কালার: ${selectedColor}\n` : '') +
             (selectedSize ? `• সাইজ: ${selectedSize}\n` : '') +
             `• পরিমাণ: ${quantity}\n` +
@@ -598,9 +598,9 @@ export default function ProductDetails({ hasOpenModal = false }) {
                             {product.name}
                         </h1>
                         <div className="flex flex-wrap items-baseline gap-2 pt-0.5">
-                            <span className="text-xl md:text-2xl font-bold text-[#ce112d] whitespace-nowrap">৳{price}</span>
+                            <span className="text-xl md:text-2xl font-bold text-[#ce112d] whitespace-nowrap">Tk{price}</span>
                             {hasDiscount && (
-                                <span className="text-sm md:text-base text-neutral-400 line-through font-medium whitespace-nowrap">৳{originalPrice}</span>
+                                <span className="text-sm md:text-base text-neutral-400 line-through font-medium whitespace-nowrap">Tk{originalPrice}</span>
                             )}
                         </div>
                     </div>
@@ -837,63 +837,44 @@ export default function ProductDetails({ hasOpenModal = false }) {
                                         </motion.button>
                                     </div>
                                 </div>
-
-                                {/* Local Delivery & Assurance Highlight Banner */}
-                                <div className="p-3.5 bg-neutral-50 rounded-2xl border border-neutral-200 text-xs">
-                                    <div className="flex items-start gap-3">
-                                        <div className="w-9 h-9 rounded-xl bg-white border border-neutral-200 text-[#ce112d] flex items-center justify-center shrink-0">
-                                            <Truck size={16} strokeWidth={2.5} />
-                                        </div>
-                                        <div className="min-w-0 space-y-1">
-                                            <p className="font-semibold text-neutral-900 text-[12px]">
-                                                {language === 'bn' ? 'ডেলিভারি সময়' : 'Delivery time'}
-                                            </p>
-                                            <p className="text-[12px] text-neutral-800 leading-snug">
-                                                {language === 'bn' ? 'মীরসরাই ১–২ দিন, ফ্রি' : 'Mirsarai, 1 to 2 days, free'}
-                                            </p>
-                                            <p className="text-[11px] text-neutral-500 leading-snug">
-                                                {language === 'bn'
-                                                    ? 'চট্টগ্রাম ১–২ দিন · সারা দেশ ২–৫ দিন'
-                                                    : 'Chattogram 1 to 2 days · nationwide 2 to 5 days'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
                         )}
                     </div>
 
-                    {/* Product Tabs - Description, Video, Size Guide */}
-                    <Reveal>
-                      <ProductTabs
-                          description={product.description}
-                          videoUrl={product.video_url}
-                          hasSizes={hasValidSizes}
-                      />
-                    </Reveal>
-
-                    {/* Guarantee / Perks Grid - Fixed 4-column layout */}
-                    <Reveal>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-neutral-100">
-                        {[
-                            { icon: Truck, label: language === 'bn' ? 'ডেলিভারি' : 'Delivery', desc: language === 'bn' ? 'মীরসরাই ১–২ দিন' : 'Mirsarai in 1 to 2 days' },
-                            { icon: Award, label: language === 'bn' ? 'কোয়ালিটি' : 'Quality', desc: language === 'bn' ? 'সেরা ফেব্রিক গ্যারান্টি' : 'Guaranteed Quality' },
-                            { icon: CreditCard, label: language === 'bn' ? 'নিরাপদ' : 'Safe', desc: language === 'bn' ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery' },
-                            { icon: Zap, label: language === 'bn' ? 'সাপোর্ট' : 'Support', desc: language === 'bn' ? 'মেসেঞ্জার সহায়তা' : '24/7 Live Care' }
-                        ].map((item, i) => (
-                            <div key={i} className="flex flex-col items-center text-center gap-2">
-                                <div className="w-10 h-10 rounded-lg bg-neutral-50 flex items-center justify-center text-[#ce112d] shadow-sm shrink-0">
-                                    <item.icon size={18} strokeWidth={2.5} />
-                                </div>
-                                <div className="min-w-0">
-                                    <p className="text-[10px] font-black uppercase tracking-tight text-neutral-900 leading-tight">{item.label}</p>
-                                    <p className="text-[9px] text-neutral-400 font-medium leading-tight">{item.desc}</p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                    </Reveal>
                 </div>
+            </div>
+
+            {/* Product Tabs (Description, Video, Size Guide) + Guarantee Grid — full width below image/CTA columns */}
+            <div className="mt-8 md:mt-10 pt-6 border-t border-neutral-100 space-y-6">
+              <Reveal>
+                <ProductTabs
+                    description={product.description}
+                    videoUrl={product.video_url}
+                    hasSizes={hasValidSizes}
+                />
+              </Reveal>
+
+              {/* Guarantee / Perks Grid - Fixed 4-column layout */}
+              <Reveal>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-neutral-100">
+                  {[
+                      { icon: Truck, label: language === 'bn' ? 'ডেলিভারি' : 'Delivery', desc: language === 'bn' ? 'মীরসরাই ১–২ দিন' : 'Mirsarai in 1 to 2 days' },
+                      { icon: Award, label: language === 'bn' ? 'কোয়ালিটি' : 'Quality', desc: language === 'bn' ? 'সেরা ফেব্রিক গ্যারান্টি' : 'Guaranteed Quality' },
+                      { icon: CreditCard, label: language === 'bn' ? 'নিরাপদ' : 'Safe', desc: language === 'bn' ? 'ক্যাশ অন ডেলিভারি' : 'Cash on Delivery' },
+                      { icon: Zap, label: language === 'bn' ? 'সাপোর্ট' : 'Support', desc: language === 'bn' ? 'মেসেঞ্জার সহায়তা' : '24/7 Live Care' }
+                  ].map((item, i) => (
+                      <div key={i} className="flex flex-col items-center text-center gap-2">
+                          <div className="w-10 h-10 rounded-lg bg-neutral-50 flex items-center justify-center text-[#ce112d] shadow-sm shrink-0">
+                              <item.icon size={18} strokeWidth={2.5} />
+                          </div>
+                          <div className="min-w-0">
+                              <p className="text-[10px] font-black uppercase tracking-tight text-neutral-900 leading-tight">{item.label}</p>
+                              <p className="text-[9px] text-neutral-400 font-medium leading-tight">{item.desc}</p>
+                          </div>
+                      </div>
+                  ))}
+              </div>
+              </Reveal>
             </div>
 
             {/* Reviews + Recently Viewed */}
@@ -938,7 +919,7 @@ export default function ProductDetails({ hasOpenModal = false }) {
                                     {language === 'bn' ? 'ব্যাগে যোগ হয়েছে!' : 'Added to bag!'}
                                 </p>
                                 <p className="text-[10px] text-[#ce112d] font-black truncate mt-0.5">
-                                    ৳{price}
+                                    Tk{price}
                                 </p>
                             </div>
                         </div>
@@ -1039,7 +1020,7 @@ export default function ProductDetails({ hasOpenModal = false }) {
                         </div>
 
                         <div className="flex flex-col min-w-0">
-                            <span className="text-xs font-black text-[#ce112d] leading-none">৳{price}</span>
+                            <span className="text-xs font-black text-[#ce112d] leading-none">Tk{price}</span>
                             <span className="text-[9px] text-zinc-500 font-bold truncate max-w-[65px] mt-0.5">
                                 {selectedColor || selectedSize
                                     ? `${selectedColor} ${selectedSize}`.trim()

@@ -1,26 +1,41 @@
-import React from 'react';
+﻿import React from 'react';
 import { Instagram } from 'lucide-react';
 import { calculatePrice } from '../utils/pricing';
 import { getOptimizedUrl, mediaSizes } from '../utils/media';
 import { useLanguage } from '../contexts/LanguageContext';
 
+const parseArr = (raw) => {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
 const colorSwatches = (product) => {
-  const colors = Array.isArray(product?.available_colors) ? product.available_colors : [];
+  const colors = parseArr(product?.available_colors);
+  const images = parseArr(product?.images).filter(Boolean);
   const fromColors = colors
-    .map((c) => {
+    .map((c, idx) => {
       if (!c || typeof c !== 'object') return null;
+      if (c.is_available === false) return null;
       const name = String(c.name || '').trim();
-      const image = c.image || c.image_url;
-      if (!image || c.is_available === false) return null;
-      return { name, image };
+      const image = c.image || c.image_url || images[idx] || product?.image_url || '';
+      const hex = c.hex || null;
+      if (!image && !hex) return null;
+      return { name, image, hex };
     })
     .filter(Boolean);
   if (fromColors.length > 1) return fromColors;
 
-  const images = Array.isArray(product?.images) ? product.images.filter(Boolean) : [];
   const unique = [...new Set(images)];
   if (unique.length > 1) {
-    return unique.map((image) => ({ name: '', image }));
+    return unique.map((image) => ({ name: '', image, hex: null }));
   }
   return [];
 };
@@ -79,7 +94,7 @@ export const ProductCard = ({ product, onClick }) => {
       <div
         role="button"
         tabIndex={0}
-        aria-label={`${displayName} - ৳${price}`}
+        aria-label={`${displayName} - Tk${price}`}
         onClick={openProduct}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -143,37 +158,9 @@ export const ProductCard = ({ product, onClick }) => {
           </div>
         )}
 
-        {swatches.length > 1 && (
-          <div className="absolute bottom-1.5 left-1.5 right-1.5 z-20 flex flex-nowrap gap-1">
-            {swatches.slice(0, 6).map((swatch, i) => (
-              <button
-                key={`${swatch.image}-${i}`}
-                type="button"
-                aria-label={swatch.name || `${displayName} ${i + 1}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveSwatch(i);
-                }}
-                className={`h-7 md:h-8 flex-1 min-w-0 max-w-[28px] md:max-w-[32px] rounded-md overflow-hidden border bg-white/90 ${
-                  activeSwatch === i
-                    ? 'border-[#ce112d] ring-1 ring-[#ce112d]'
-                    : 'border-white/80'
-                }`}
-              >
-                <img
-                  src={getOptimizedUrl(swatch.image, { w: 96, h: 120, q: 70 })}
-                  alt=""
-                  className="w-full h-full object-cover object-top"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       
-      <div className="p-3.5 md:p-5 flex flex-col flex-1 gap-2.5">
+      <div className="p-3.5 md:p-5 flex flex-col flex-1 gap-2">
         <div
           role="button"
           tabIndex={0}
@@ -194,29 +181,55 @@ export const ProductCard = ({ product, onClick }) => {
           </h2>
         </div>
 
-        <div className="mt-auto flex flex-col gap-2.5 pt-1 min-w-0">
+        <div className="mt-auto flex flex-col gap-2 pt-1 min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0 overflow-hidden">
-            <span className="text-sm sm:text-base md:text-lg font-black text-[#ce112d] whitespace-nowrap">৳{price}</span>
+            <span className="text-sm sm:text-base md:text-lg font-black text-[#ce112d] whitespace-nowrap">Tk{price}</span>
             {hasDiscount && (
-              <span className="text-xs text-neutral-400 line-through font-semibold whitespace-nowrap">৳{originalPrice}</span>
+              <span className="text-xs text-neutral-400 line-through font-semibold whitespace-nowrap">Tk{originalPrice}</span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={orderNow}
-            disabled={!!product.is_sold_out}
-            className={`w-full py-2.5 rounded-xl text-[11px] md:text-xs font-bold transition-all ${
-              language === 'en' ? 'uppercase tracking-wider' : 'tracking-wide'
-            } ${
-              product.is_sold_out
-                ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
-                : 'bg-[#ce112d] text-white hover:bg-[#b00e26] active:scale-[0.98]'
-            }`}
-          >
-            {product.is_sold_out
-              ? (language === 'bn' ? 'স্টক নেই' : 'Sold Out')
-              : (language === 'bn' ? 'অর্ডার করুন' : 'Order Now')}
-          </button>
+          {swatches.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {swatches.map((swatch, i) => (
+                <button
+                  key={`${swatch.image || swatch.hex}-${i}`}
+                  type="button"
+                  title={swatch.name || undefined}
+                  aria-label={swatch.name || `${displayName} ${i + 1}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setImgFailed(false);
+                    setActiveSwatch(i);
+                  }}
+                  className={`w-7 h-8 md:w-8 md:h-9 rounded-md overflow-hidden border bg-neutral-50 transition-all ${
+                    activeSwatch === i
+                      ? 'border-[#ce112d] ring-1 ring-[#ce112d] scale-105'
+                      : 'border-neutral-200 hover:border-neutral-400'
+                  }`}
+                >
+                  {swatch.image ? (
+                    <img
+                      src={getOptimizedUrl(swatch.image, { w: 96, h: 120, q: 70 })}
+                      alt=""
+                      className="w-full h-full object-cover object-top"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <span
+                      className="block w-full h-full"
+                      style={{ backgroundColor: swatch.hex || '#e5e5e5' }}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {product.is_sold_out && (
+            <span className="inline-block w-fit px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-500 text-[10px] font-bold uppercase tracking-wider">
+              {language === 'bn' ? 'স্টক নেই' : 'Sold Out'}
+            </span>
+          )}
         </div>
       </div>
     </div>

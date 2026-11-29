@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   X, Send, ShoppingBag, Sparkles, ChevronRight, MessageCircle, 
@@ -88,7 +88,7 @@ const CHAT_COPY = {
     addressPh: 'বাসা, রোড, মাহল্লা *',
     productPrice: 'পণ্য মূল্য:',
     deliveryCharge: 'ডেলিভারি চার্জ:',
-    freeDelivery: '৳০ (ফ্রি)',
+    freeDelivery: 'Tk০ (ফ্রি)',
     totalBill: 'সর্বমোট বিল:',
     addToBag: 'ব্যাগে যোগ করুন',
     nextPayment: 'পরবর্তী: পেমেন্ট',
@@ -96,7 +96,7 @@ const CHAT_COPY = {
     backDetails: 'ঠিকানায় ফিরুন',
     advancePay: 'অগ্রিম পেমেন্ট',
     confirmationFee: 'কনফার্মেশন ফি',
-    sendBkash: (amt, due) => `বিকাশে ৳${amt} সেন্ড মানি করুন। বাকি ৳${due} ডেলিভারিতে দিবেন।`,
+    sendBkash: (amt, due) => `বিকাশে Tk${amt} সেন্ড মানি করুন। বাকি Tk${due} ডেলিভারিতে দিবেন।`,
     copyNumber: 'নম্বর কপি',
     copied: 'কপি হয়েছে',
     senderPh: 'যে নম্বর থেকে পাঠিয়েছেন *',
@@ -165,7 +165,7 @@ const CHAT_COPY = {
     addressPh: 'House, road, area *',
     productPrice: 'Subtotal:',
     deliveryCharge: 'Delivery:',
-    freeDelivery: '৳0 (Free)',
+    freeDelivery: 'Tk0 (Free)',
     totalBill: 'Total:',
     addToBag: 'Add to bag',
     nextPayment: 'Next: Payment',
@@ -173,7 +173,7 @@ const CHAT_COPY = {
     backDetails: 'Back to address',
     advancePay: 'Advance payment',
     confirmationFee: 'Confirmation fee',
-    sendBkash: (amt, due) => `Send ৳${amt} via bKash. Pay remaining ৳${due} on delivery.`,
+    sendBkash: (amt, due) => `Send Tk${amt} via bKash. Pay remaining Tk${due} on delivery.`,
     copyNumber: 'Copy number',
     copied: 'Copied',
     senderPh: 'Sender mobile number *',
@@ -196,9 +196,9 @@ const CHAT_COPY = {
     emptyCat: (name) => `The ${name} online collection is being updated. Visit our showroom (2nd floor, Zamindar Plaza, Bariahat) or browse another category.`,
     showCollection: (name) => `Show ${name} collection`,
     loadMoreQuery: 'Show more collection',
-    deliveryFree: 'Free delivery in Mirsarai (৳100 confirmation fee in advance, deducted from total)',
-    deliveryCtg: 'Chattogram district delivery ৳100 (1–2 days)',
-    deliveryOut: 'Nationwide delivery ৳150 (2–5 days)',
+    deliveryFree: 'Free delivery in Mirsarai (Tk100 confirmation fee in advance, deducted from total)',
+    deliveryCtg: 'Chattogram district delivery Tk100 (1–2 days)',
+    deliveryOut: 'Nationwide delivery Tk150 (2–5 days)',
     typing: 'Typing',
   }
 };
@@ -833,7 +833,7 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
       customer_phone: cleanPhone,
       customer_email: String(orderForm.email || '').trim() || null,
       customer_address: `${orderForm.address.trim()} | ${formatLocation(orderForm.district, orderForm.upazila)}`,
-      customer_note: orderForm.notes || `Chat order · advance ৳${advanceAmount} via bKash`,
+      customer_note: orderForm.notes || `Chat order · advance Tk${advanceAmount} via bKash`,
       delivery_area: deliveryInfo.area || 'outside',
       delivery_charge: deliveryInfo.charge,
       total_amount: totalAmount,
@@ -888,7 +888,7 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
         logChatEvent(
           [{
             role: 'system',
-            content: `Order placed #${String(confirmedId).slice(-8).toUpperCase()}: ${orderModalProduct.name} x${orderForm.quantity}, total ৳${totalAmount}, ${orderForm.name.trim()} (${cleanPhone})`,
+            content: `Order placed #${String(confirmedId).slice(-8).toUpperCase()}: ${orderModalProduct.name} x${orderForm.quantity}, total Tk${totalAmount}, ${orderForm.name.trim()} (${cleanPhone})`,
             meta: { order_id: confirmedId, product_id: orderModalProduct.id },
           }],
           { order_id: data.order_id || null }
@@ -1127,7 +1127,7 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
                             )}
                             <div className="flex justify-between pt-1.5 border-t border-zinc-200 font-black text-zinc-900">
                               <span>{c.totalBill}</span>
-                              <span className="text-[#ce112d]">৳{msg.orderData.totalAmount}</span>
+                              <span className="text-[#ce112d]">Tk{msg.orderData.totalAmount}</span>
                             </div>
                           </div>
 
@@ -1254,11 +1254,11 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
                                   </h4>
                                   <div className="flex items-baseline gap-2 mt-1.5">
                                     <span className="text-xs sm:text-sm font-black text-[#ce112d]">
-                                      ৳{p.price}
+                                      Tk{p.price}
                                     </span>
                                     {p.original_price && p.original_price > p.price && (
                                       <span className="text-[10px] sm:text-xs text-zinc-400 line-through">
-                                        ৳{p.original_price}
+                                        Tk{p.original_price}
                                       </span>
                                     )}
                                   </div>
@@ -1375,7 +1375,7 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
                   <div className="min-w-0 flex-1 flex flex-col justify-between py-0.5">
                     <div>
                       <h5 className="text-xs font-bold text-zinc-900 truncate">{orderModalProduct.name}</h5>
-                      <p className="text-xs font-black text-[#ce112d] mt-0.5">৳{orderModalProduct.price}</p>
+                      <p className="text-xs font-black text-[#ce112d] mt-0.5">Tk{orderModalProduct.price}</p>
                     </div>
 
                     {/* Quantity Increment/Decrement Counter */}
@@ -1586,17 +1586,17 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
                     <div className="p-2.5 bg-slate-50 rounded-xl border border-zinc-100 text-xs space-y-1">
                       <div className="flex justify-between items-center text-zinc-600 font-medium">
                         <span>{c.productPrice}</span>
-                        <span>৳{subtotal}</span>
+                        <span>Tk{subtotal}</span>
                       </div>
                       <div className="flex justify-between items-center text-zinc-600 font-medium">
                         <span>{c.deliveryCharge}</span>
                         <span className={deliveryInfo.isFree ? "text-emerald-600 font-bold" : ""}>
-                          {deliveryInfo.isFree ? c.freeDelivery : `৳${deliveryInfo.charge}`}
+                          {deliveryInfo.isFree ? c.freeDelivery : `Tk${deliveryInfo.charge}`}
                         </span>
                       </div>
                       <div className="flex justify-between items-center pt-1 border-t border-zinc-200 font-black text-[#ce112d]">
                         <span>{c.totalBill}</span>
-                        <span className="text-sm">৳{total}</span>
+                        <span className="text-sm">Tk{total}</span>
                       </div>
                       <p className="text-[10px] text-zinc-500 pt-1 leading-relaxed">{deliveryInfo.note}</p>
                     </div>
@@ -1616,7 +1616,7 @@ export default function ChatWidget({ onOpenAuth: _onOpenAuth, hidden = false }) 
                               ? c.advancePay
                               : (deliveryInfo.isFree ? c.confirmationFee : c.advancePay)}
                           </span>
-                          <span className="text-sm font-black text-[#ce112d]">৳{advanceAmount}</span>
+                          <span className="text-sm font-black text-[#ce112d]">Tk{advanceAmount}</span>
                         </div>
                         <p className="text-[11px] font-medium text-zinc-700 leading-relaxed">
                           {c.sendBkash(advanceAmount, Math.max(0, total - advanceAmount))}

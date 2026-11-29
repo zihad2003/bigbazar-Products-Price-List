@@ -371,9 +371,9 @@ export default function Admin() {
       'প্রোডাক্ট:',
       ...productLines,
       '',
-      `মোট: ৳${total.toLocaleString()}`,
-      `অ্যাডভান্স: ৳${advance.toLocaleString()}`,
-      `বাকি: ৳${due.toLocaleString()}`,
+      `মোট: Tk${total.toLocaleString()}`,
+      `অ্যাডভান্স: Tk${advance.toLocaleString()}`,
+      `বাকি: Tk${due.toLocaleString()}`,
       `পেমেন্ট: ${order.last_four_digits || 'COD'}`,
       note ? `নোট: ${note}` : null,
     ].filter((line) => line != null);
@@ -595,6 +595,7 @@ export default function Admin() {
       return;
     }
 
+    setLoading(false);
     setConfirmation({
       isOpen: true,
       title: `Delete ${matching.length} Products?`,
@@ -604,31 +605,36 @@ export default function Admin() {
         setShowRangeDeleteModal(false);
         setLoading(true);
         setDeletingRangeProgress({ current: 0, total: matching.length });
-
-        for (let i = 0; i < matching.length; i++) {
-          await bigBazarApi.from('products').delete().eq('id', matching[i].id);
-          setDeletingRangeProgress({ current: i + 1, total: matching.length });
+        try {
+          for (let i = 0; i < matching.length; i++) {
+            await bigBazarApi.from('products').delete().eq('id', matching[i].id);
+            setDeletingRangeProgress({ current: i + 1, total: matching.length });
+          }
+          setAlertModal({ isOpen: true, title: 'Bulk Delete Complete!', message: `Successfully deleted ${matching.length} products (Serial #${start} - #${end}).`, type: 'success' });
+          fetchProducts();
+        } finally {
+          setDeletingRangeProgress(null);
+          setLoading(false);
         }
-
-        setDeletingRangeProgress(null);
-        setAlertModal({ isOpen: true, title: 'Bulk Delete Complete!', message: `Successfully deleted ${matching.length} products (Serial #${start} - #${end}).`, type: 'success' });
-        fetchProducts();
-        setLoading(false);
       }
     });
-    setLoading(false);
   };
 
   const fetchOrders = async () => {
     setLoading(true);
-    const { data, count } = await bigBazarApi
-      .from('orders')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(2000);
-    setOrders(data || []);
-    setOrdersTotal(Number(count) || (data || []).length);
-    setLoading(false);
+    try {
+      const { data, count } = await bigBazarApi
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(2000);
+      setOrders(data || []);
+      setOrdersTotal(Number(count) || (data || []).length);
+    } catch (err) {
+      console.error('fetchOrders error:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const seenOrderIds = useRef(null);
@@ -656,7 +662,7 @@ export default function Admin() {
           return [...fresh.filter((f) => !ids.has(f.id)), ...prev];
         });
         const first = fresh[0];
-        const body = `${first.customer_name || 'Customer'} · ৳${Math.round(Number(first.total_amount) || 0)}`;
+        const body = `${first.customer_name || 'Customer'} · Tk${Math.round(Number(first.total_amount) || 0)}`;
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           try { new Notification('New order on Big Bazar', { body }); } catch (_) {}
         }
@@ -760,6 +766,23 @@ export default function Admin() {
         }
       }
     });
+  };
+
+  /**
+   * Quick status change — no confirmation dialog. Used by Pending Items Mark Shipped.
+   */
+  const quickUpdateStatus = async (id, status) => {
+    const patch = { status };
+    const { data, error } = await bigBazarApi.from('orders').update(patch).eq('id', id);
+    if (error) {
+      setAlertModal({ isOpen: true, title: 'Error', message: error.message, type: 'error' });
+    } else {
+      if (data?.customer_email_sent === false && data?.reason === 'no_customer_email') {
+        setAlertModal({ isOpen: true, title: 'Status updated', message: 'Saved. No confirmation email (no customer email on file).', type: 'success' });
+      }
+      setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)));
+      if (selectedOrder?.id === id) setSelectedOrder((prev) => ({ ...prev, ...patch }));
+    }
   };
 
   const patchSelectedOrder = (patched) => {
@@ -869,8 +892,8 @@ export default function Admin() {
     const fully = total > 0 && paid >= total;
     const patch = {
       advance_paid_amount: paid,
-      is_advance_paid: 1,
-      payment_status: fully ? 'Fully Paid' : 'Advance Paid',
+      is_advance_paid: paid > 0 ? 1 : 0,
+      payment_status: fully ? 'Fully Paid' : paid > 0 ? 'Advance Paid' : 'Unpaid',
     };
     if (!order.status || order.status === 'Pending') patch.status = 'Confirmed';
     const { data, error } = await bigBazarApi.from('orders').update(patch).eq('id', order.id);
@@ -3868,7 +3891,7 @@ export default function Admin() {
                     <input type="checkbox" checked={form.is_exclusive} onChange={e => setForm({ ...form, is_exclusive: e.target.checked })} className="w-4 h-4 rounded accent-[#ce112d] shrink-0" />
                     <div>
                       <span className="text-sm font-medium text-red-300">Exclusive</span>
-                      <p className="text-[11px] text-zinc-500 mt-0.5">৳500 advance</p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">Tk500 advance</p>
                     </div>
                   </label>
                   {!editingProduct && (
@@ -3924,19 +3947,19 @@ export default function Admin() {
                 Pending <span className="text-yellow-500">Deliveries</span>
               </h2>
               <span className="text-[11px] font-medium text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-md border border-white/10">
-                {orders.filter(o => o.status === 'Pending' && o.status !== 'Deleted').length} to pack
+                {orders.filter(o => o && o.status === 'Pending').length} to pack
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {orders.filter(o => o.status === 'Pending' && o.status !== 'Deleted').length === 0 ? (
+              {orders.filter(o => o && o.status === 'Pending').length === 0 ? (
                 <div className="col-span-full py-16 text-center space-y-2 rounded-xl border border-dashed border-white/10 bg-zinc-900/40">
                   <Package className="mx-auto text-zinc-700" size={28} />
                   <p className="text-sm font-semibold text-zinc-400">No pending items</p>
                   <p className="text-xs text-zinc-600">All orders are processed</p>
                 </div>
               ) : (
-                orders.filter(o => o.status === 'Pending' && o.status !== 'Deleted').map(order => (
+                orders.filter(o => o && o.status === 'Pending').map(order => (
                   <div
                     key={order.id}
                     onClick={() => setSelectedOrder(order)}
@@ -3991,21 +4014,13 @@ export default function Admin() {
                         );
                       })()}
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 pt-1">
-                      <a href={`tel:${order.customer_phone}`} onClick={e => e.stopPropagation()} className="h-9 flex items-center justify-center bg-blue-500 text-white rounded-lg text-[10px] font-semibold">Call</a>
+                    <div className="pt-1">
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); copyFullOrderDetails(order); }}
-                        className="h-9 flex items-center justify-center gap-1 bg-zinc-800 text-white hover:bg-[#ce112d] rounded-lg text-[10px] font-semibold"
+                        onClick={(e) => { e.stopPropagation(); quickUpdateStatus(order.id, 'Shipped'); }}
+                        className="w-full h-9 flex items-center justify-center bg-yellow-500 text-black rounded-lg text-[10px] font-semibold hover:bg-yellow-400 transition-colors"
                       >
-                        <Copy size={11} /> Copy
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); updateOrderStatus(order.id, 'Shipped'); }}
-                        className="h-9 flex items-center justify-center bg-yellow-500 text-black rounded-lg text-[10px] font-semibold"
-                      >
-                        Shipped
+                        Mark Shipped
                       </button>
                     </div>
                   </div>
@@ -4075,9 +4090,9 @@ export default function Admin() {
               const shipped = open.filter(o => o.status === 'Shipped').length;
               const done = open.filter(o => o.status === 'Delivered').length;
               const cards = [
-                { label: 'Revenue', value: `৳${revenue.toLocaleString()}`, color: 'border-t-green-500', icon: <ShoppingBag size={14} className="text-green-500" /> },
-                { label: 'Advance', value: `৳${advance.toLocaleString()}`, color: 'border-t-purple-500', icon: <ShieldCheck size={14} className="text-purple-500" /> },
-                { label: 'Due', value: `৳${due.toLocaleString()}`, color: 'border-t-[#ce112d]', icon: <span className="text-[#ce112d] text-xs font-bold">৳</span> },
+                { label: 'Revenue', value: `Tk${revenue.toLocaleString()}`, color: 'border-t-green-500', icon: <ShoppingBag size={14} className="text-green-500" /> },
+                { label: 'Advance', value: `Tk${advance.toLocaleString()}`, color: 'border-t-purple-500', icon: <ShieldCheck size={14} className="text-purple-500" /> },
+                { label: 'Due', value: `Tk${due.toLocaleString()}`, color: 'border-t-[#ce112d]', icon: <span className="text-[#ce112d] text-xs font-bold">Tk</span> },
                 { label: 'Pending', value: pending, color: 'border-t-yellow-500', icon: <Clock size={14} className="text-yellow-500" /> },
                 { label: 'Shipped', value: shipped, color: 'border-t-sky-500', icon: <Truck size={14} className="text-sky-500" /> },
                 { label: 'Done', value: done, color: 'border-t-emerald-500', icon: <CheckCircle2 size={14} className="text-emerald-500" /> },
@@ -4151,8 +4166,8 @@ export default function Admin() {
                               const targetProduct =
                                 products.find(p => p.id == o.product_id) ||
                                 products.find(p => firstItemSku && (p.platform_id == firstItemSku || p.serial_no == firstItemSku)) ||
-                                products.find(p => p.name === firstItemName) ||
-                                products.find(p => p.name && firstItemName && p.name.toLowerCase().includes(firstItemName.toLowerCase()));
+                                // exact name match only — avoid fuzzy includes() showing wrong product image
+                                products.find(p => p.name && firstItemName && String(p.name).trim().toLowerCase() === firstItemName.trim().toLowerCase());
                     const thumb = getOptimizedUrl(productImageForColor(targetProduct, orderLineColor(o)), mediaSizes.thumbnail);
 
                     return (
@@ -4219,7 +4234,7 @@ export default function Admin() {
                               )}
                                       </div>
                             <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-white/5">
-                              <p className="text-[12px] font-semibold text-[#ce112d]">৳{(amount || 0).toLocaleString()}</p>
+                              <p className="text-[12px] font-semibold text-[#ce112d]">Tk{(amount || 0).toLocaleString()}</p>
                               <p className="text-[10px] text-zinc-500 uppercase flex items-center gap-0.5 truncate max-w-[45%]">
                                 <MapPin size={10} className="shrink-0" /> {o.delivery_area}
                                         </p>
@@ -4327,7 +4342,7 @@ export default function Admin() {
                             </p>
                           )}
                           <div className="flex items-center justify-between mt-1">
-                            <p className="text-[12px] font-semibold text-[#ce112d]">৳{(amount || 0).toLocaleString()}</p>
+                            <p className="text-[12px] font-semibold text-[#ce112d]">Tk{(amount || 0).toLocaleString()}</p>
                             <p className="text-[10px] text-zinc-500 uppercase">{o.delivery_area}</p>
                           </div>
                         </div>
@@ -4398,7 +4413,7 @@ export default function Admin() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-[12px] font-semibold text-white truncate">{o.product_name}</p>
-                          <p className="text-[12px] font-semibold text-[#ce112d] mt-0.5">৳{o.total_amount}</p>
+                          <p className="text-[12px] font-semibold text-[#ce112d] mt-0.5">Tk{o.total_amount}</p>
                           <p className="text-[11px] text-zinc-400 truncate mt-1">{o.customer_name}</p>
                           <p className="text-[10px] text-zinc-500 truncate">
                             {o.customer_phone} · {o.delivery_area}
@@ -4899,10 +4914,10 @@ export default function Admin() {
                           </h4>
 
                           <div className="flex items-center gap-3 flex-wrap">
-                            <span className="text-[#ce112d] text-lg font-bold">৳{p.price}</span>
+                            <span className="text-[#ce112d] text-lg font-bold">Tk{p.price}</span>
                             {p.original_price && p.original_price > p.price && (
                               <span className="text-zinc-500 line-through text-xs font-semibold">
-                                ৳{p.original_price}
+                                Tk{p.original_price}
                               </span>
                             )}
                             <span className={`text-[9px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider border ${p.status === 'published' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'}`}>

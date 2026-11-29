@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+﻿import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getSubcategoryMeta } from '../data/subcategorySeo';
 import { offerShippingDetails } from '../utils/productSeo';
@@ -64,7 +64,7 @@ const SEOHead = ({ title, description, image, productData }) => {
 
     // ProductDetails may pass productData; otherwise leave defaults (ProductDetails also applies SEO)
     if (productData?.name) {
-      const price = productData.price != null ? ` ৳${productData.price}` : '';
+      const price = productData.price != null ? ` Tk${productData.price}` : '';
       pageTitle = `${productData.name}${price} | Big Bazar Baraiyarhat`;
       pageDesc =
         productData.description ||
@@ -161,7 +161,7 @@ const SEOHead = ({ title, description, image, productData }) => {
           description: defaultDesc,
           telephone: '+8801857045449',
           email: 'infobigbazar01@gmail.com',
-          priceRange: '৳৳',
+          priceRange: 'TkTk',
           address: {
             '@type': 'PostalAddress',
             streetAddress: '2nd Floor, Jomidar Plaza, Baraiyarhat Pouroshoba',

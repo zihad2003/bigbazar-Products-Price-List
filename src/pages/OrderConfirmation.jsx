@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { CheckCircle2, ShoppingBag, MapPin, Phone, User, Receipt, ArrowRight, Copy, Check, Package, Share2, Clock, Truck, Gift } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -159,7 +159,7 @@ function mapDbOrder(dbOrder, productMap = {}) {
                         const totalVal = parseFloat(dbOrder.total_amount) || (subtotalVal + deliveryChargeVal);
                         const defaultAdv = dbOrder.is_exclusive_order ? 500 : (dbOrder.delivery_area === 'mirsarai' && deliveryChargeVal === 0 ? 100 : deliveryChargeVal);
                         let matchedAdvance = defaultAdv;
-                        const advRegex = /Advance\s*৳?(\d+)/i.exec(rawLastDigits);
+                        const advRegex = /Advance\s*Tk?(\d+)/i.exec(rawLastDigits);
     if (advRegex) matchedAdvance = parseFloat(advRegex[1]) || defaultAdv;
                         const paidAmount = isFullyPaid ? totalVal : (isAdvancePaid ? matchedAdvance : 0);
 
@@ -591,7 +591,7 @@ export default function OrderConfirmation() {
                                 </div>
                                     </div>
                                     <span className="text-sm font-bold text-zinc-900 whitespace-nowrap">
-                                    ৳{(parseFloat(item.price || 0) * item.quantity).toLocaleString()}
+                                    Tk{(parseFloat(item.price || 0) * item.quantity).toLocaleString()}
                                 </span>
                             </div>
                         ))}
@@ -658,11 +658,11 @@ export default function OrderConfirmation() {
                     <div className="space-y-2 pt-1 border-t border-zinc-100 text-sm">
                         <div className="flex justify-between text-zinc-500">
                             <span>{t('subtotal')}</span>
-                            <span className="font-semibold text-zinc-800">৳{order.subtotal}</span>
+                            <span className="font-semibold text-zinc-800">Tk{order.subtotal}</span>
                         </div>
                         <div className="flex justify-between text-zinc-500">
                             <span>{t('delivery_charge')}</span>
-                            <span className="font-semibold text-zinc-800">৳{order.deliveryCharge}</span>
+                            <span className="font-semibold text-zinc-800">Tk{order.deliveryCharge}</span>
                         </div>
 
                         {order.paymentPendingVerify && (
@@ -674,14 +674,14 @@ export default function OrderConfirmation() {
                     {order.isAdvancePaid && !order.isFullyPaid && (
                             <div className="flex justify-between items-center text-orange-700 bg-orange-50 border border-orange-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                 <span>{language === 'bn' ? 'অগ্রিম পরিশোধিত' : 'Advance paid'}</span>
-                                <span>-৳{order.paidAmount}</span>
+                                <span>-Tk{order.paidAmount}</span>
                         </div>
                     )}
 
                     {order.isFullyPaid && (
                             <div className="flex justify-between items-center text-green-700 bg-green-50 border border-green-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                 <span>{language === 'bn' ? 'সম্পূর্ণ পরিশোধিত' : 'Fully paid'}</span>
-                                <span>-৳{order.paidAmount}</span>
+                                <span>-Tk{order.paidAmount}</span>
                         </div>
                     )}
 
@@ -698,7 +698,7 @@ export default function OrderConfirmation() {
                                     </p>
                                 )}
                             </div>
-                            <span className="text-xl font-extrabold text-[#ce112d]">৳{order.dueOnDelivery}</span>
+                            <span className="text-xl font-extrabold text-[#ce112d]">Tk{order.dueOnDelivery}</span>
                         </div>
                     </div>
                 </div>

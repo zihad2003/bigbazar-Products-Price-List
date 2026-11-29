@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+﻿import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Truck, MapPin, CreditCard, AlertCircle, CheckCircle2, ShoppingBag, User, Phone, Home, Copy, Check, Wallet, Package, Gift, Mail } from 'lucide-react';
 import { bigBazarApi } from '../../api/client';
@@ -144,7 +144,7 @@ const MultiOrderModal = ({ isOpen, onClose }) => {
         if (formData.paymentMethod === 'cod' && advanceAmount > 0 && !formData.senderNumber) {
             const prefix = isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম' : 'Advance') : 
                           (isConfirmationFee ? (language === 'bn' ? 'অর্ডার কনফার্মেশন ফি' : 'Order Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'));
-            setError(language === 'bn' ? `${prefix} ৳${advanceAmount} বিকাশে পাঠিয়ে প্রেরকের নম্বরটি দিন।` : `Please send ৳${advanceAmount} ${prefix} and enter sender number.`);
+            setError(language === 'bn' ? `${prefix} Tk${advanceAmount} বিকাশে পাঠিয়ে প্রেরকের নম্বরটি দিন।` : `Please send Tk${advanceAmount} ${prefix} and enter sender number.`);
             return;
         }
 
@@ -364,7 +364,7 @@ const MultiOrderModal = ({ isOpen, onClose }) => {
                                                             {item.name}
                                                         </span>
                                                         <span className="font-bold text-xs text-white shrink-0">
-                                                            ৳{item.price * item.quantity}
+                                                            Tk{item.price * item.quantity}
                                                         </span>
                                                     </div>
                                                     <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -395,7 +395,7 @@ const MultiOrderModal = ({ isOpen, onClose }) => {
                                 </div>
                                 <div className="border-t pt-3 flex justify-between items-center" style={{ borderColor: 'var(--border-color)' }}>
                                     <span className="text-xs font-black uppercase text-neutral-500">{t('subtotal')}</span>
-                                    <span className="text-lg font-black text-[#ce112d]">৳{cartTotal}</span>
+                                    <span className="text-lg font-black text-[#ce112d]">Tk{cartTotal}</span>
                                 </div>
                             </div>
 
@@ -568,8 +568,8 @@ const MultiOrderModal = ({ isOpen, onClose }) => {
                                     <div className="bg-[#ce112d]/5 border border-[#ce112d]/10 rounded-xl p-4 space-y-3">
                                         <p className="text-[11px] leading-relaxed font-medium" style={{ color: 'var(--text-secondary)' }}>
                                             {formData.paymentMethod === 'cod'
-                                                ? <>{isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম পেমেন্ট' : 'Advance Payment') : (isConfirmationFee ? (language === 'bn' ? 'কনফার্মেশন ফি' : 'Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'))} <strong className="text-[#ce112d]">৳{advanceAmount}</strong> {language === 'bn' ? `বিকাশে সেন্ড মানি করুন। বাকি ৳${finalTotal - advanceAmount} হাতে পেয়ে দিবেন।` : `Send money via bKash. Pay due ৳${finalTotal - advanceAmount} on delivery.`}</>
-                                                : <>{language === 'bn' ? 'সর্বমোট' : 'Total'} <strong className="text-[#ce112d]">৳{finalTotal}</strong> {language === 'bn' ? 'সেন্ড মানি করুন।' : 'Send Money to below number.'}</>}
+                                                ? <>{isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম পেমেন্ট' : 'Advance Payment') : (isConfirmationFee ? (language === 'bn' ? 'কনফার্মেশন ফি' : 'Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'))} <strong className="text-[#ce112d]">Tk{advanceAmount}</strong> {language === 'bn' ? `বিকাশে সেন্ড মানি করুন। বাকি Tk${finalTotal - advanceAmount} হাতে পেয়ে দিবেন।` : `Send money via bKash. Pay due Tk${finalTotal - advanceAmount} on delivery.`}</>
+                                                : <>{language === 'bn' ? 'সর্বমোট' : 'Total'} <strong className="text-[#ce112d]">Tk{finalTotal}</strong> {language === 'bn' ? 'সেন্ড মানি করুন।' : 'Send Money to below number.'}</>}
                                         </p>
                                         <div className="flex items-center gap-3 bg-black/20 p-2 rounded-lg">
                                             <span className="text-sm font-black tracking-widest">{bKashNumber}</span>
@@ -590,11 +590,11 @@ const MultiOrderModal = ({ isOpen, onClose }) => {
                             <div className="flex justify-between items-center mb-6 px-1">
                                 <div>
                                     <p className="text-[10px] font-black uppercase text-neutral-500 tracking-widest">{language === 'bn' ? 'পরিশোধযোগ্য মোট' : 'Total Payable'}</p>
-                                    <p className="text-3xl font-black text-[#ce112d]">৳{finalTotal}</p>
+                                    <p className="text-3xl font-black text-[#ce112d]">Tk{finalTotal}</p>
                                 </div>
                                 <div className="text-right">
                                     <p className="text-[10px] font-black uppercase text-neutral-500 tracking-widest">{t('delivery_charge')}</p>
-                                    <p className="text-sm font-black text-white">{!areaReady ? '—' : (deliveryCharge > 0 ? `৳${deliveryCharge}` : (language === 'bn' ? 'ফ্রি' : 'Free'))}</p>
+                                    <p className="text-sm font-black text-white">{!areaReady ? '—' : (deliveryCharge > 0 ? `Tk${deliveryCharge}` : (language === 'bn' ? 'ফ্রি' : 'Free'))}</p>
                                 </div>
                             </div>
                             <button onClick={handleConfirmOrder} disabled={isSubmitting || cartItems.length === 0}

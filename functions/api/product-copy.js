@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Admin product naming + description helper.
  * Prefer AI (Gemini vision when image available, then Groq); smart template fallback.
  */
@@ -227,7 +227,7 @@ function sanitizeDescription(text, ctx) {
   d = d
     .replace(/\s*Big\s*Bazar\s*,?\s*Baraiyarhat\.?/gi, '')
     .replace(/\s*Shop\s+Big\s*Bazar[^.]*\.?/gi, '')
-    .replace(/\s*Sale price\s*৳?\s*[\d,]+\.?/gi, '')
+    .replace(/\s*Sale price\s*Tk?\s*[\d,]+\.?/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 

@@ -40,7 +40,7 @@ const ProductTabs = ({ description, videoUrl, hasSizes }) => {
       </div>
 
       {/* Tab Content */}
-      <div className="min-h-[200px]">
+      <div className="py-2">
         {activeTab === 'description' && (
           <div className="text-sm leading-relaxed text-neutral-600 font-medium whitespace-pre-wrap">
             {description || (language === 'bn' ? 'কোনো বিবরণ নেই' : 'No description available')}

@@ -1419,13 +1419,26 @@ async function resolveOrderNotifyEmails(env, conn) {
 }
 
 /**
+ * Build consistent From / Reply-To headers for all outbound emails.
+ * Defaults sender & reply-to to infobigbazar01@gmail.com unless overridden by env.
+ */
+function buildSmtpSender(readEnv) {
+  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
+  const fromEmail = String(readEnv('SMTP_FROM_EMAIL') || 'infobigbazar01@gmail.com').trim();
+  const from = `${fromName} <${fromEmail}>`;
+  const replyTo = String(readEnv('SMTP_REPLY_TO') || fromEmail).trim();
+  return { from, replyTo, fromEmail };
+}
+
+/**
  * Email the shop owner(s) about a new order over SMTP (Gmail App Password by default).
  * Node only (Hostinger).
  *
  * Env:
  *   SMTP_USER + SMTP_PASS (required) — login account that actually sends
+ *   SMTP_FROM_EMAIL (optional, default "infobigbazar01@gmail.com") — sender address
  *   SMTP_FROM_NAME (optional, default "Big Bazar") — display name in inbox
- *   SMTP_REPLY_TO (optional) — e.g. shop Gmail; Reply goes here
+ *   SMTP_REPLY_TO (optional, default SMTP_FROM_EMAIL) — e.g. shop Gmail; Reply goes here
  *   ORDER_NOTIFY_EMAILS (optional fallback) — used until Superadmin UI list is set
  *   SMTP_HOST / SMTP_PORT (default smtp.gmail.com:587)
  *
@@ -1447,13 +1460,11 @@ async function sendOrderNotificationEmail(env, order, conn = null) {
   }
   console.log('order notify recipients:', to.length, to.map((e) => e.replace(/(.{2}).*(@.*)/, '$1***$2')).join(', '));
 
-  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
-  const from = `${fromName} <${smtpUser}>`;
-  const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+  const { from, replyTo } = buildSmtpSender(readEnv);
   const siteOrigin = String(readEnv('PUBLIC_SITE_ORIGIN') || 'https://onlinebigbazar.com').replace(/\/$/, '');
   const helpline = String(readEnv('SHOP_PHONE') || '01857045449').trim();
   const shortId = String(order.id).slice(-8).toUpperCase();
-  const taka = (n) => `৳${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+  const taka = (n) => `Tk${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
   const areaLabel = { mirsarai: 'Mirsarai (free)', chattogram: 'Chattogram', outside: 'Outside Chattogram' }[order.deliveryArea] || order.deliveryArea;
   const placedAt = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) + ' (BD)';
 
@@ -1626,13 +1637,11 @@ async function sendCustomerOrderPlacedEmail(env, order) {
     return { ok: false, reason: 'no_customer_email' };
   }
 
-  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
-  const from = `${fromName} <${smtpUser}>`;
-  const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+  const { from, replyTo } = buildSmtpSender(readEnv);
   const siteOrigin = String(readEnv('PUBLIC_SITE_ORIGIN') || 'https://onlinebigbazar.com').replace(/\/$/, '');
   const helpline = String(readEnv('SHOP_PHONE') || '01857045449').trim();
   const shortId = String(order.id || '').slice(-6).toUpperCase();
-  const taka = (n) => `৳${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+  const taka = (n) => `Tk${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
   const customerName = String(order.customer_name || 'Customer').trim();
   const areaLabel = { mirsarai: 'Mirsarai (ফ্রি ডেলিভারি)', chattogram: 'Chattogram', outside: 'Outside Chattogram' }[order.deliveryArea] || (order.deliveryArea || '');
   const trackSection = order.track_code
@@ -1734,13 +1743,11 @@ async function sendCustomerOrderConfirmedEmail(env, order) {
     return { ok: false, reason: 'no_customer_email' };
   }
 
-  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
-  const from = `${fromName} <${smtpUser}>`;
-  const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+  const { from, replyTo } = buildSmtpSender(readEnv);
   const siteOrigin = String(readEnv('PUBLIC_SITE_ORIGIN') || 'https://onlinebigbazar.com').replace(/\/$/, '');
   const helpline = String(readEnv('SHOP_PHONE') || '01857045449').trim();
   const shortId = String(order.id || '').slice(-6).toUpperCase();
-  const taka = (n) => `৳${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+  const taka = (n) => `Tk${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
   const customerName = String(order.customer_name || 'Customer').trim();
   const subtotal = Number(order.product_price || 0);
   const deliveryCharge = Number(order.delivery_charge || 0);
@@ -1905,9 +1912,7 @@ async function sendCriticalAlertEmail(env, conn, entry, { bypassCooldown = false
     return { ok: false, reason: 'no_recipients', recipients: [] };
   }
 
-  const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
-  const from = `${fromName} <${smtpUser}>`;
-  const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+  const { from, replyTo } = buildSmtpSender(readEnv);
   const siteOrigin = String(readEnv('PUBLIC_SITE_ORIGIN') || 'https://onlinebigbazar.com').replace(/\/$/, '');
   const nowStr = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' }) + ' (BD)';
   const metaJson = entry.meta ? JSON.stringify(entry.meta, null, 2) : '';
@@ -3718,7 +3723,7 @@ async function placeShopOrder(c, o, customerId = null, signals = null) {
     await logServerActivity(c.env, conn, {
       level: 'info',
       category: 'order',
-      title: `New order #${String(id).slice(-6).toUpperCase()} (৳${Math.round(calculatedTotalAmount)})`,
+      title: `New order #${String(id).slice(-6).toUpperCase()} (Tk${Math.round(calculatedTotalAmount)})`,
       message: `${o.customer_name || 'Customer'} · ${o.customer_phone || ''}`,
       actor: o.customer_phone || 'customer',
       meta: { order_id: id, total: calculatedTotalAmount, items: orderLines.length, area: normalizedArea },
@@ -4090,9 +4095,17 @@ app.put('/orders/:id', requireAuth, requireAdmin, async (c) => {
       status: o.status,
       is_advance_paid: o.is_advance_paid !== undefined ? (o.is_advance_paid ? 1 : 0) : undefined,
       payment_status: o.payment_status,
+      product_price: o.product_price !== undefined ? (Number(o.product_price) || 0) : undefined,
       delivery_charge: o.delivery_charge,
       total_amount: o.total_amount,
       advance_paid_amount: advancePaidAmount,
+      customer_name: o.customer_name !== undefined ? String(o.customer_name || '').trim().slice(0, 255) : undefined,
+      customer_phone: o.customer_phone !== undefined ? String(o.customer_phone || '').trim().slice(0, 40) : undefined,
+      customer_email: o.customer_email !== undefined ? (normalizeOptionalEmail(o.customer_email) || null) : undefined,
+      customer_address: o.customer_address !== undefined ? String(o.customer_address || '').trim().slice(0, 1000) : undefined,
+      delivery_area: o.delivery_area !== undefined ? String(o.delivery_area || '').trim().slice(0, 64) : undefined,
+      recipient_name: o.recipient_name !== undefined ? (String(o.recipient_name || '').trim().slice(0, 255) || null) : undefined,
+      recipient_phone: o.recipient_phone !== undefined ? (String(o.recipient_phone || '').trim().slice(0, 40) || null) : undefined,
       customer_note: customerNote,
       stock_restored: stockRestoredFlag,
     };
@@ -6577,9 +6590,7 @@ app.post('/admin/order-notify-emails/test', requireAuth, requireSuperAdmin, asyn
     if (!recipients.length) {
       return c.json({ error: 'No admin notification recipients configured.' }, 400);
     }
-    const fromName = (readEnv('SMTP_FROM_NAME') || 'Big Bazar').replace(/[<>\n\r]/g, '').trim() || 'Big Bazar';
-    const from = `${fromName} <${smtpUser}>`;
-    const replyTo = String(readEnv('SMTP_REPLY_TO') || smtpUser).trim();
+    const { from, replyTo } = buildSmtpSender(readEnv);
     const nowStr = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' });
     const { sent, failed } = await deliverSmtpMailEach(
       readEnv,
@@ -7298,7 +7309,7 @@ app.post('/assistant', requireCustomerAuth, async (c) => {
       prodContextStr = `
 CURRENT VIEWED PRODUCT CONTEXT:
 - Product Name: ${currProd.name || ''}
-- Price: ৳${currProd.price || ''}
+- Price: Tk${currProd.price || ''}
 - Category/Subcategory: ${currProd.category || ''} / ${currProd.subcategory || ''}
 - Description: ${currProd.description || 'Not specifically described'}
 `;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Truck, MapPin, CreditCard, AlertCircle, ShoppingBag, User, Phone, Home, Copy, Check, Package, Gift, Mail } from 'lucide-react';
@@ -348,7 +348,7 @@ export default function Checkout() {
         if (formData.paymentMethod === 'cod' && advanceAmount > 0 && !formData.senderNumber) {
             const prefix = isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম' : 'Advance') : 
                           (isConfirmationFee ? (language === 'bn' ? 'অর্ডার কনফার্মেশন ফি' : 'Order Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'));
-            showFieldError('senderNumber', language === 'bn' ? `${prefix} ৳${advanceAmount} বিকাশে পাঠিয়ে প্রেরকের নম্বরটি দিন।` : `Please send ৳${advanceAmount} ${prefix} and enter sender number.`);
+            showFieldError('senderNumber', language === 'bn' ? `${prefix} Tk${advanceAmount} বিকাশে পাঠিয়ে প্রেরকের নম্বরটি দিন।` : `Please send Tk${advanceAmount} ${prefix} and enter sender number.`);
             return;
         }
         if ((formData.paymentMethod === 'bkash' || (formData.paymentMethod === 'cod' && advanceAmount > 0)) && formData.senderNumber && !validateBDNumber(formData.senderNumber)) {
@@ -740,7 +740,7 @@ export default function Checkout() {
                                                     {item.name}
                                                 </h4>
                                                 <span className="font-black text-xs sm:text-sm text-neutral-900 shrink-0">
-                                                    ৳{parseFloat(item.price) * item.quantity}
+                                                    Tk{parseFloat(item.price) * item.quantity}
                                                 </span>
                                             </div>
 
@@ -786,11 +786,11 @@ export default function Checkout() {
                         <div className="border-t border-neutral-100 pt-4 space-y-2">
                             <div className="flex justify-between text-xs font-bold text-neutral-500">
                                 <span>{t('subtotal')}</span>
-                                <span>৳{subtotal}</span>
+                                <span>Tk{subtotal}</span>
                             </div>
                             <div className="flex justify-between text-xs font-bold text-neutral-500">
                                 <span>{t('delivery_charge')}</span>
-                                <span>{!areaReady ? '—' : (deliveryCharge > 0 ? `৳${deliveryCharge}` : (language === 'bn' ? 'ফ্রি' : 'Free'))}</span>
+                                <span>{!areaReady ? '—' : (deliveryCharge > 0 ? `Tk${deliveryCharge}` : (language === 'bn' ? 'ফ্রি' : 'Free'))}</span>
                             </div>
 
                             {/* Advance payment deduction if applicable */}
@@ -798,11 +798,11 @@ export default function Checkout() {
                                 <>
                                     <div className="flex justify-between text-xs font-bold text-neutral-500">
                                         <span>{language === 'bn' ? 'মোট অর্ডার মূল্য' : 'Total Order Value'}</span>
-                                        <span>৳{finalTotal}</span>
+                                        <span>Tk{finalTotal}</span>
                                     </div>
                                     <div className="flex justify-between items-center text-xs font-bold text-orange-600 bg-orange-50 border border-orange-200/60 rounded-lg px-2.5 py-1.5">
                                         <span>{language === 'bn' ? 'অগ্রিম পরিশোধযোগ্য' : 'Advance Payable'}</span>
-                                        <span className="font-extrabold text-sm">৳{advanceAmount}</span>
+                                        <span className="font-extrabold text-sm">Tk{advanceAmount}</span>
                                     </div>
                                     <div className="flex justify-between items-end border-t border-neutral-100 pt-3">
                                         <div>
@@ -813,7 +813,7 @@ export default function Checkout() {
                                                 {language === 'bn' ? '(বাকি টাকা ডেলিভারির সময়)' : '(Remaining upon receipt)'}
                                             </span>
                                         </div>
-                                        <span className="text-2xl font-black text-[#ce112d]">৳{Math.max(0, finalTotal - advanceAmount)}</span>
+                                        <span className="text-2xl font-black text-[#ce112d]">Tk{Math.max(0, finalTotal - advanceAmount)}</span>
                                     </div>
                                 </>
                             )}
@@ -821,7 +821,7 @@ export default function Checkout() {
                             {formData.paymentMethod === 'cod' && advanceAmount === 0 && (
                                 <div className="flex justify-between items-end border-t border-neutral-100 pt-3">
                                     <span className="text-xs font-black uppercase text-[#ce112d] tracking-wider italic">{language === 'bn' ? 'সর্বমোট' : 'Total Payable'}</span>
-                                    <span className="text-2xl font-black text-[#ce112d]">৳{finalTotal}</span>
+                                    <span className="text-2xl font-black text-[#ce112d]">Tk{finalTotal}</span>
                                 </div>
                             )}
                         </div>
@@ -850,8 +850,8 @@ export default function Checkout() {
                             <div ref={markField('senderNumber')} className="bg-[#ce112d]/5 border border-[#ce112d]/10 rounded-2xl p-4 space-y-3">
                                 <p className="text-[11px] leading-relaxed font-bold text-neutral-600">
                                     {formData.paymentMethod === 'cod'
-                                        ? <>{isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম পেমেন্ট' : 'Advance Payment') : (isConfirmationFee ? (language === 'bn' ? 'কনফার্মেশন ফি' : 'Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'))} <strong className="text-[#ce112d]">৳{advanceAmount}</strong> {language === 'bn' ? `বিকাশে সেন্ড মানি করুন। বাকি ৳${finalTotal - advanceAmount} হাতে পেয়ে দিবেন।` : `Send money via bKash. Pay due ৳${finalTotal - advanceAmount} on delivery.`}</>
-                                        : <>{language === 'bn' ? 'সর্বমোট' : 'Total'} <strong className="text-[#ce112d]">৳{finalTotal}</strong> {language === 'bn' ? 'আজই সেন্ড মানি করুন।' : 'Send Money to below number.'}</>}
+                                        ? <>{isExclusiveOrder ? (language === 'bn' ? 'অগ্রিম পেমেন্ট' : 'Advance Payment') : (isConfirmationFee ? (language === 'bn' ? 'কনফার্মেশন ফি' : 'Confirmation Fee') : (language === 'bn' ? 'ডেলিভারি চার্জ' : 'Delivery Charge'))} <strong className="text-[#ce112d]">Tk{advanceAmount}</strong> {language === 'bn' ? `বিকাশে সেন্ড মানি করুন। বাকি Tk${finalTotal - advanceAmount} হাতে পেয়ে দিবেন।` : `Send money via bKash. Pay due Tk${finalTotal - advanceAmount} on delivery.`}</>
+                                        : <>{language === 'bn' ? 'সর্বমোট' : 'Total'} <strong className="text-[#ce112d]">Tk{finalTotal}</strong> {language === 'bn' ? 'আজই সেন্ড মানি করুন।' : 'Send Money to below number.'}</>}
                                 </p>
                                 <div className="flex items-center gap-3 bg-white border border-neutral-200 p-2.5 rounded-lg justify-between">
                                     <span className="text-sm font-black tracking-widest text-[#ce112d]">{bKashNumber}</span>
@@ -898,11 +898,11 @@ export default function Checkout() {
                     <h3 className="text-base font-black text-neutral-900 leading-snug">
                         {advancePrompt === 'again'
                             ? (language === 'bn'
-                                ? `অর্ডার কনফার্ম হবে না। আগে ${bKashNumber} নম্বরে ৳${advanceAmount} সেন্ড মানি করুন।`
-                                : `This order will not be confirmed until you send ৳${advanceAmount} to ${bKashNumber}.`)
+                                ? `অর্ডার কনফার্ম হবে না। আগে ${bKashNumber} নম্বরে Tk${advanceAmount} সেন্ড মানি করুন।`
+                                : `This order will not be confirmed until you send Tk${advanceAmount} to ${bKashNumber}.`)
                             : (language === 'bn'
-                                ? `আপনি কি অর্ডার কনফার্মেশনের জন্য ডেলিভারি চার্জ ৳${advanceAmount} এই নম্বরে পাঠিয়েছেন?`
-                                : `Have you sent the delivery charge ৳${advanceAmount} to this number for order confirmation?`)}
+                                ? `আপনি কি অর্ডার কনফার্মেশনের জন্য ডেলিভারি চার্জ Tk${advanceAmount} এই নম্বরে পাঠিয়েছেন?`
+                                : `Have you sent the delivery charge Tk${advanceAmount} to this number for order confirmation?`)}
                     </h3>
                     <button type="button" onClick={handleCopyNumber} className="w-full flex items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3">
                         <span className="text-base font-black tracking-wider text-[#ce112d] min-w-0">{bKashNumber}</span>

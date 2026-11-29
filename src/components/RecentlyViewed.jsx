@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Clock } from 'lucide-react';
 import { calculatePrice } from '../utils/pricing';
@@ -74,7 +74,7 @@ export default function RecentlyViewed({ currentProductId }) {
                                 </div>
                             </div>
                             <div className="flex items-center justify-between pt-3 border-t border-neutral-50 mt-2">
-                                <span className="text-xs md:text-sm font-black text-[#ce112d] whitespace-nowrap">৳{price}</span>
+                                <span className="text-xs md:text-sm font-black text-[#ce112d] whitespace-nowrap">Tk{price}</span>
                                 <div className="w-6 h-6 rounded-lg bg-neutral-50 flex items-center justify-center text-neutral-400 group-hover:bg-[#ce112d] group-hover:text-white transition-all shrink-0">
                                     <ArrowRight size={12} />
                                 </div>

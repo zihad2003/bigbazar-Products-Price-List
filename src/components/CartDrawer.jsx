@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, ShoppingBag, Trash2, Plus, Minus, ArrowRight } from 'lucide-react';
 import { useCart } from '../contexts/CartContext';
@@ -139,7 +139,7 @@ export default function CartDrawer({ isOpen, onClose }) {
                                                     </button>
                                                 </div>
                                                 <span className="font-black text-sm text-[#ce112d] italic">
-                                                    ৳{item.price * item.quantity}
+                                                    Tk{item.price * item.quantity}
                                                 </span>
                                             </div>
                                         </div>
@@ -156,7 +156,7 @@ export default function CartDrawer({ isOpen, onClose }) {
                                         {t('subtotal')}
                                     </span>
                                     <span className="text-2xl font-black text-[#ce112d] italic">
-                                        ৳{cartTotal}
+                                        Tk{cartTotal}
                                     </span>
                                 </div>
                                 <button

@@ -1,4 +1,4 @@
-// BigBazar AI Assistant - FAQ Knowledge Base (Official Links matching Footer)
+﻿// BigBazar AI Assistant - FAQ Knowledge Base (Official Links matching Footer)
 
 export const DELIVERY_AREAS = {
   mirsarai: { name: 'Mirsarai Upazila', charge: 0, advance: 100, days: '1-2 days', free: true },
@@ -42,7 +42,7 @@ export const FAQ_KB = {
   payment: {
     keywords: ["bkash", "nagad", "rocket", "payment", "pay", "cash", "cod", "advance", "taka", "পেমেন্ট", "বিকাশ", "নগদ", "অগ্রিম", "টাকা"],
     answer_bn: "অর্ডার তখনই কনফার্ম হয় যখন ডেলিভারি চার্জ 01857045449 নম্বরে সেন্ড মানি পৌঁছায়। শুধু ওয়েবসাইটে অর্ডার দিলে সেটা অপেক্ষমাণ থাকে। বাকি টাকা পণ্য হাতে পেয়ে দিতে পারবেন।\n• মীরসরাই: কনফার্মেশন ফি ১০০ টাকা।\n• চট্টগ্রাম: ১০০ টাকা।\n• সারা দেশ: ১৫০ টাকা।",
-    answer_en: "An order is confirmed only after the delivery charge reaches bKash/Nagad 01857045449. Placing it on the website alone keeps it pending. Pay the rest when the parcel arrives. Mirsarai confirmation fee ৳100, Chattogram ৳100, rest of Bangladesh ৳150."
+    answer_en: "An order is confirmed only after the delivery charge reaches bKash/Nagad 01857045449. Placing it on the website alone keeps it pending. Pay the rest when the parcel arrives. Mirsarai confirmation fee Tk100, Chattogram Tk100, rest of Bangladesh Tk150."
   },
   size_chart: {
     keywords: ["size", "measurement", "fit", "small", "medium", "large", "xl", "xxl", "free size", "inch", "সাইজ", "মেজারমেন্ট"],

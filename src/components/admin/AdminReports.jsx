@@ -74,7 +74,7 @@ export default function AdminReports({ orders = [], ordersTotal = 0, products = 
   // Helper to format currency
   const formatTaka = (amount) => {
     const num = Number(amount) || 0;
-    return `৳${num.toLocaleString('en-BD')}`;
+    return `Tk${num.toLocaleString('en-BD')}`;
   };
 
   // Filter orders by selected global time range, using Bangladesh dates
@@ -84,7 +84,7 @@ export default function AdminReports({ orders = [], ordersTotal = 0, products = 
     const [year, month] = todayMonth.split('-').map(Number);
     const lastMonthDate = new Date(Date.UTC(year, month - 2, 1));
     const lastMonth = `${lastMonthDate.getUTCFullYear()}-${String(lastMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
-    const threeMonthDate = new Date(Date.UTC(year, month - 4, 1));
+    const threeMonthDate = new Date(Date.UTC(year, month - 3, 1));
     const threeMonthStart = `${threeMonthDate.getUTCFullYear()}-${String(threeMonthDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
 
     return orders.filter(o => {

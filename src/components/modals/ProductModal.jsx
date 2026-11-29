@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ShoppingBag, Truck, CreditCard, Box, Check, Play, Image as ImageIcon, Share2, Award, Zap, AlertCircle, ShoppingCart, ChevronLeft } from 'lucide-react';
@@ -246,9 +246,9 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
                </div>
                <h2 className="text-2xl md:text-5xl font-black text-neutral-900 italic leading-tight capitalize">{product.name}</h2>
                <div className="flex flex-wrap items-baseline gap-3">
-                  <span className="text-2xl sm:text-3xl md:text-6xl font-black text-[#ce112d] italic whitespace-nowrap">৳{price}</span>
+                  <span className="text-2xl sm:text-3xl md:text-6xl font-black text-[#ce112d] italic whitespace-nowrap">Tk{price}</span>
                   {hasDiscount && (
-                    <span className="text-base sm:text-lg md:text-xl text-neutral-400 line-through font-bold whitespace-nowrap">৳{originalPrice}</span>
+                    <span className="text-base sm:text-lg md:text-xl text-neutral-400 line-through font-bold whitespace-nowrap">Tk{originalPrice}</span>
                   )}
                </div>
             </div>

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Cloudflare Pages root middleware.
  * Explicitly forwards /api/* to the Hono API so SPA static fallback never
  * swallows product/API JSON responses.
@@ -107,7 +107,7 @@ export async function onRequest(context) {
       } catch (_) {}
 
       if (prod) {
-        const priceLabel = prod.price != null ? ` ৳${Math.round(Number(prod.price) || 0)}` : '';
+        const priceLabel = prod.price != null ? ` Tk${Math.round(Number(prod.price) || 0)}` : '';
         pageTitle = `${prod.name}${priceLabel} | Big Bazar Baraiyarhat`;
         const rawDesc = prod.description
           ? prod.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
@@ -244,7 +244,7 @@ export async function onRequest(context) {
         description: defaultDesc,
         telephone: '+8801857045449',
         email: 'infobigbazar01@gmail.com',
-        priceRange: '৳৳',
+        priceRange: 'TkTk',
         address: {
           '@type': 'PostalAddress',
           streetAddress: '2nd Floor, Jomidar Plaza, Baraiyarhat Pouroshoba',

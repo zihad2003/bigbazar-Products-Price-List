@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -110,7 +110,7 @@ function mapTrackOrder(row, productMap = {}) {
         ? 500
         : (row.delivery_area === 'mirsarai' && deliveryCharge === 0 ? 100 : deliveryCharge);
     let matchedAdvance = defaultAdv;
-    const advRegex = /Advance\s*৳?(\d+)/i.exec(rawLastDigits);
+    const advRegex = /Advance\s*Tk?(\d+)/i.exec(rawLastDigits);
     if (advRegex) matchedAdvance = parseFloat(advRegex[1]) || defaultAdv;
     const paidAmount = isFullyPaid ? finalTotal : (isAdvancePaid ? matchedAdvance : 0);
 
@@ -523,7 +523,7 @@ export default function GuestTrack() {
                                                     </div>
                                                 </div>
                                                 <span className="text-sm font-bold text-content-primary whitespace-nowrap">
-                                                    ৳{(parseFloat(item.price || 0) * item.quantity).toLocaleString()}
+                                                    Tk{(parseFloat(item.price || 0) * item.quantity).toLocaleString()}
                                                 </span>
                                             </motion.div>
                                         ))}
@@ -602,11 +602,11 @@ export default function GuestTrack() {
                                 <div className="space-y-2 pt-1 border-t border-[var(--border-color)] text-sm">
                                     <div className="flex justify-between text-content-secondary">
                                         <span>{bn ? 'সাবটোটাল' : 'Subtotal'}</span>
-                                        <span className="font-semibold text-content-primary">৳{order.subtotal}</span>
+                                        <span className="font-semibold text-content-primary">Tk{order.subtotal}</span>
                                     </div>
                                     <div className="flex justify-between text-content-secondary">
                                         <span>{bn ? 'ডেলিভারি চার্জ' : 'Delivery charge'}</span>
-                                        <span className="font-semibold text-content-primary">৳{order.deliveryCharge}</span>
+                                        <span className="font-semibold text-content-primary">Tk{order.deliveryCharge}</span>
                                     </div>
 
                                     {order.paymentPendingVerify && (
@@ -618,14 +618,14 @@ export default function GuestTrack() {
                                     {order.isAdvancePaid && !order.isFullyPaid && (
                                         <div className="flex justify-between items-center text-orange-700 bg-orange-50 border border-orange-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                             <span>{bn ? 'অগ্রিম পরিশোধিত' : 'Advance paid'}</span>
-                                            <span>-৳{order.paidAmount}</span>
+                                            <span>-Tk{order.paidAmount}</span>
                                         </div>
                                     )}
 
                                     {order.isFullyPaid && (
                                         <div className="flex justify-between items-center text-green-700 bg-green-50 border border-green-200/70 rounded-xl px-3 py-2 text-sm font-semibold">
                                             <span>{bn ? 'সম্পূর্ণ পরিশোধিত' : 'Fully paid'}</span>
-                                            <span>-৳{order.paidAmount}</span>
+                                            <span>-Tk{order.paidAmount}</span>
                                         </div>
                                     )}
 
@@ -644,7 +644,7 @@ export default function GuestTrack() {
                                                 </p>
                                             )}
                                         </div>
-                                        <span className="text-xl font-extrabold text-[#ce112d]">৳{order.dueOnDelivery}</span>
+                                        <span className="text-xl font-extrabold text-[#ce112d]">Tk{order.dueOnDelivery}</span>
                                     </div>
                                 </div>
                             </div>
