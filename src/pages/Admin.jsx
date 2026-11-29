@@ -22,11 +22,12 @@ import AdminUsers from '../components/admin/AdminUsers';
 import AdminSteadfast from '../components/admin/AdminSteadfast';
 import SuperadminPanel from '../components/admin/SuperadminPanel';
 import ActivityLogsPanel from '../components/admin/ActivityLogsPanel';
+import SubcategoryManager from '../components/admin/SubcategoryManager';
 import OrderDetailsPanel, { customerNoteText, orderItemNames } from '../components/admin/OrderDetailsPanel';
 import { splitOrderAddress } from '../data/bdLocations';
 import { compressImage, compressImages, COMPRESS_PRESETS, formatFileSize } from '../utils/imageCompressor';
 import { extractProductColors, combinedColorLabel } from '../utils/productColorExtract';
-import { TOP_CATEGORIES, SEED_SUBCATEGORIES, mergeWithDynamic, getSubcategoriesForCategory, resolveSubcategoryImage, subcategoryImageFallback } from '../data/categories';
+import { TOP_CATEGORIES, SEED_SUBCATEGORIES, mergeWithDynamic, getSubcategoriesForCategory } from '../data/categories';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { advanceRefunded, balanceDue, orderTotal, paymentConfirmed, receivedAdvance } from '../utils/orderMoney';
 import { productImageForColor } from '../utils/productImage';
@@ -168,9 +169,6 @@ export default function Admin() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('orders');
   const [subcategoriesData, setSubcategoriesData] = useState(null);
-  const [editingSubcat, setEditingSubcat] = useState(null);
-  const [subcatForm, setSubcatForm] = useState({ id: '', name_en: '', name_bn: '', image_url: '', sort_order: 0 });
-  const [subcatCategory, setSubcatCategory] = useState('Women');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('All');
   const [selectedSubcategoryFilter, setSelectedSubcategoryFilter] = useState('All');
@@ -2237,263 +2235,13 @@ export default function Admin() {
         ) : activeTab === 'activity-logs' ? (
           <ActivityLogsPanel adminTheme={adminTheme} isSuperAdmin={session?.user?.role === 'superadmin'} />
         ) : activeTab === 'subcategories' ? (
-          /* ═══ SUBCATEGORY MANAGER ═══ */
-          <div className="max-w-4xl space-y-5 pb-16">
-            <div>
-              <h2 className="text-xl font-semibold text-white tracking-tight">
-                Subcategory <span className="text-[#ce112d]">Manager</span>
-              </h2>
-              <p className="text-[11px] text-zinc-500 mt-1">Photos and names per category</p>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              {TOP_CATEGORIES.map(cat => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setSubcatCategory(cat.id)}
-                  className={`h-9 px-3 rounded-lg text-[11px] font-semibold transition-colors border ${
-                    subcatCategory === cat.id
-                      ? 'bg-[#ce112d] border-[#ce112d] text-white'
-                      : 'bg-white/5 border-white/10 text-zinc-400 hover:border-white/20'
-                  }`}
-                >
-                  {cat.en}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-zinc-300">
-                  {subcatCategory} ({getSubcategoriesForCategory(subcatCategory, subcategoriesData).length})
-                </h3>
-              </div>
-
-              {getSubcategoriesForCategory(subcatCategory, subcategoriesData).map((sub, idx) => {
-                const thumbSrc = resolveSubcategoryImage(sub);
-                return (
-                <div key={sub.id} className="flex items-center gap-2.5 p-2.5 bg-[#121215] border border-white/10 rounded-lg hover:border-white/20 transition-colors">
-                  <div className="w-9 h-9 rounded-md overflow-hidden bg-zinc-800 border border-white/10 shrink-0 flex items-center justify-center">
-                    {thumbSrc ? (
-                      <img
-                        src={thumbSrc}
-                        alt={sub.name_en}
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          const fb = subcategoryImageFallback(sub);
-                          if (fb && e.currentTarget.dataset.fb !== '1') {
-                            e.currentTarget.dataset.fb = '1';
-                            e.currentTarget.src = fb;
-                            return;
-                          }
-                          e.currentTarget.style.display = 'none';
-                          const fallback = e.currentTarget.nextElementSibling;
-                          if (fallback) fallback.classList.remove('hidden');
-                        }}
-                      />
-                    ) : null}
-                    <span className={`text-xs font-semibold text-zinc-500 ${thumbSrc ? 'hidden' : ''}`}>
-                      {(sub.name_en || '?')[0]}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white truncate">{sub.name_en}</p>
-                    <p className="text-[11px] text-zinc-500 truncate">{sub.name_bn}</p>
-                  </div>
-                  <span className="text-[10px] text-zinc-600">#{sub.sort_order || idx}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingSubcat(sub.id);
-                      setSubcatForm({ id: sub.id, name_en: sub.name_en || '', name_bn: sub.name_bn || '', image_url: sub.image_url || '', sort_order: sub.sort_order || idx });
-                    }}
-                    className="p-1.5 rounded-md bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white"
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const merged = mergeWithDynamic(subcategoriesData);
-                      const updated = { ...merged };
-                      updated[subcatCategory] = (updated[subcatCategory] || []).filter(s => s.id !== sub.id);
-                      await bigBazarApi.from('site_settings').upsert({ key: 'subcategories', value: updated });
-                      setSubcategoriesData(updated);
-                      setAlertModal({ isOpen: true, title: 'Deleted', message: 'Subcategory deleted successfully.', type: 'success' });
-                    }}
-                    className="p-1.5 rounded-md bg-red-500/10 hover:bg-red-500/20 text-red-400"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              );
-              })}
-
-              {getSubcategoriesForCategory(subcatCategory, subcategoriesData).length === 0 && (
-                <div className="text-center py-10 text-zinc-600">
-                  <Box size={32} className="mx-auto mb-3 text-zinc-700" />
-                  <p className="text-xs font-bold uppercase tracking-wider">No subcategories yet for {subcatCategory}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Add/Edit Subcategory Form */}
-            <div className="bg-white/[0.03] border border-white/10 rounded-3xl p-6 space-y-5">
-              <h3 className="text-sm font-black uppercase text-[#ce112d] tracking-wider">
-                {editingSubcat ? 'Edit Subcategory' : 'Add New Subcategory'}
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-1.5">English Name</label>
-                  <input
-                    type="text"
-                    value={subcatForm.name_en}
-                    onChange={e => setSubcatForm(p => ({ ...p, name_en: e.target.value }))}
-                    placeholder="e.g. Sari"
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#ce112d]/50 transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-1.5">Bengali Name</label>
-                  <input
-                    type="text"
-                    value={subcatForm.name_bn}
-                    onChange={e => setSubcatForm(p => ({ ...p, name_bn: e.target.value }))}
-                    placeholder="e.g. শাড়ি"
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#ce112d]/50 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-1.5">Photo URL</label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={subcatForm.image_url}
-                      onChange={e => setSubcatForm(p => ({ ...p, image_url: e.target.value }))}
-                      placeholder="https://... or upload"
-                      className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#ce112d]/50 transition-all"
-                    />
-                    <label className="px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-all cursor-pointer flex items-center gap-2">
-                      <Upload size={16} />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          try {
-                            setLoading(true);
-                            const compressed = await compressImage(file, COMPRESS_PRESETS.subcat);
-                            const { data, error } = await bigBazarApi.storage.from('products').upload(`subcategory-${Date.now()}.webp`, compressed);
-                            if (error) {
-                              setAlertModal({ isOpen: true, title: 'Upload Failed', message: error.message || 'Image upload failed', type: 'error' });
-                              return;
-                            }
-                            if (data?.fullPath) setSubcatForm(p => ({ ...p, image_url: data.fullPath }));
-                            else if (data?.path) {
-                              const { data: urlData } = bigBazarApi.storage.from('products').getPublicUrl(data.path);
-                              setSubcatForm(p => ({ ...p, image_url: urlData.publicUrl }));
-                            }
-                            setAlertModal({ isOpen: true, title: 'Photo Uploaded', message: 'Subcategory photo uploaded successfully!', type: 'success' });
-                          } catch (err) {
-                            console.error('Upload error:', err);
-                            setAlertModal({ isOpen: true, title: 'Upload Error', message: err.message || 'Could not process image', type: 'error' });
-                          } finally {
-                            setLoading(false);
-                            e.target.value = '';
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                  {subcatForm.image_url && (
-                    <div className="mt-2 w-10 h-10 rounded-full overflow-hidden border border-white/20 bg-zinc-800">
-                      <img
-                        src={resolveSubcategoryImage({ id: editingSubcat || subcatForm.id, image_url: subcatForm.image_url })}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                        onError={(e) => { e.currentTarget.style.opacity = '0.3'; }}
-                      />
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-widest block mb-1.5">Sort Order</label>
-                  <input
-                    type="number"
-                    value={subcatForm.sort_order}
-                    onChange={e => setSubcatForm(p => ({ ...p, sort_order: parseInt(e.target.value) || 0 }))}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-sm text-white outline-none focus:border-[#ce112d]/50 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!subcatForm.name_en.trim()) return;
-                    const merged = mergeWithDynamic(subcategoriesData);
-                    const updated = { ...merged };
-                    const catSubs = [...(updated[subcatCategory] || [])];
-
-                    const subObj = {
-                      id: editingSubcat || subcatForm.name_en.trim().replace(/[\s/]+/g, '-'),
-                      name_en: subcatForm.name_en.trim(),
-                      name_bn: subcatForm.name_bn.trim(),
-                      image_url: subcatForm.image_url.trim(),
-                      sort_order: editingSubcat
-                        ? subcatForm.sort_order
-                        : (subcatForm.sort_order > 0 ? subcatForm.sort_order : catSubs.length),
-                    };
-
-                    if (editingSubcat) {
-                      const idx = catSubs.findIndex(s => s.id === editingSubcat);
-                      if (idx >= 0) catSubs[idx] = subObj;
-                      else catSubs.push(subObj);
-                    } else {
-                      if (catSubs.some(s => s.id === subObj.id)) {
-                        setAlertModal({ isOpen: true, title: 'Duplicate', message: `A subcategory with ID "${subObj.id}" already exists.`, type: 'error' });
-                        return;
-                      }
-                      catSubs.push(subObj);
-                    }
-
-                    catSubs.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                    updated[subcatCategory] = catSubs;
-
-                    await bigBazarApi.from('site_settings').upsert({ key: 'subcategories', value: updated });
-                    setSubcategoriesData(updated);
-                    setEditingSubcat(null);
-                    setSubcatForm({ id: '', name_en: '', name_bn: '', image_url: '', sort_order: catSubs.length });
-                    setAlertModal({ isOpen: true, title: 'Saved!', message: 'Subcategory saved successfully.', type: 'success' });
-                  }}
-                  className="px-8 py-3.5 bg-[#ce112d] hover:bg-[#b00e26] text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all active:scale-95 shadow-lg shadow-red-900/30 flex items-center gap-2"
-                >
-                  <Save size={16} />
-                  {editingSubcat ? 'Save & Update Subcategory' : 'Save & Add Subcategory'}
-                </button>
-                {editingSubcat && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingSubcat(null);
-                      setSubcatForm({ id: '', name_en: '', name_bn: '', image_url: '', sort_order: 0 });
-                    }}
-                    className="px-6 py-3.5 bg-white/5 border border-white/10 text-zinc-400 text-xs font-black uppercase tracking-wider rounded-xl transition-all hover:bg-white/10"
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          <SubcategoryManager
+            subcategoriesData={subcategoriesData}
+            setSubcategoriesData={setSubcategoriesData}
+            setAlertModal={setAlertModal}
+            setConfirmation={setConfirmation}
+            onRefreshSettings={fetchSiteSettings}
+          />
         ) : activeTab === 'settings' ? (
           <div className="w-full max-w-[1120px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4 items-start pb-24">
             <div className="lg:col-span-2 order-1 flex items-center justify-between gap-3">
@@ -3463,7 +3211,7 @@ export default function Admin() {
                         <select value={form.subcategory || ''} onChange={e => setForm(prev => ({ ...prev, subcategory: e.target.value }))} disabled={!form.category} aria-label="Product subcategory"
                           className="w-full h-11 pl-3.5 pr-9 rounded-lg bg-black/50 border border-white/10 text-sm text-white outline-none appearance-none focus:border-[#ce112d]/60 disabled:opacity-40">
                           <option value="" className="bg-zinc-900">None</option>
-                          {form.category && getSubcategoriesForCategory(form.category, subcategoriesData).map(sub => (
+                          {form.category && getSubcategoriesForCategory(form.category, subcategoriesData, { includeHidden: true }).map(sub => (
                             <option key={sub.id} value={sub.id} className="bg-zinc-900">{sub.name_en || sub.en} ({sub.name_bn || sub.bn})</option>
                                 ))}
                               </select>

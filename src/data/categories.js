@@ -86,10 +86,11 @@ export function mergeWithDynamic(dynamicData) {
  * @param {object|null} dynamicData — from site_settings
  * @returns {Array} — array of subcategory objects
  */
-export function getSubcategoriesForCategory(categoryKey, dynamicData) {
+export function getSubcategoriesForCategory(categoryKey, dynamicData, { includeHidden = false } = {}) {
   const merged = mergeWithDynamic(dynamicData);
   if (!categoryKey || !merged[categoryKey]) return [];
-  return merged[categoryKey];
+  const list = merged[categoryKey];
+  return includeHidden ? list : list.filter((s) => !s?.hidden);
 }
 
 /**
@@ -99,12 +100,13 @@ export function getSubcategoriesForCategory(categoryKey, dynamicData) {
  * @param {number} maxItems — max items to return
  * @returns {Array} — array of { ...subcategory, _category }
  */
-export function getAllSubcategories(dynamicData, maxItems = 0) {
+export function getAllSubcategories(dynamicData, maxItems = 0, { includeHidden = false } = {}) {
   const merged = mergeWithDynamic(dynamicData);
   const seen = new Set();
   const result = [];
   for (const cat of Object.keys(merged)) {
     for (const sub of merged[cat]) {
+      if (!includeHidden && sub?.hidden) continue;
       const key = `${cat}::${sub.id}`;
       if (!seen.has(key)) {
         seen.add(key);
