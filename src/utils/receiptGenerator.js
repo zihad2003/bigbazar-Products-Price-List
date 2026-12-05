@@ -1,7 +1,6 @@
-﻿/**
+/**
  * Standard Order Receipt Image Generator (HTML5 Canvas -> PNG)
- * Produces a crisp, high-DPI cash memo / order receipt image with product photos,
- * customer/delivery info, and payment breakdown suitable for WhatsApp & printing.
+ * Clean, focused layout prioritizing Products & Delivery Info with the official Big Bazar logo.
  */
 
 function loadSafeImage(url, timeoutMs = 6000) {
@@ -22,8 +21,13 @@ function loadSafeImage(url, timeoutMs = 6000) {
       resolve(img);
     };
 
+    const resolvedUrl =
+      typeof window !== 'undefined' && url.startsWith('/')
+        ? `${window.location.origin}${url}`
+        : url;
+
     // Fetch as blob to avoid CORS cache-tainting from regular <img> tags
-    fetch(url, { mode: 'cors' })
+    fetch(resolvedUrl, { mode: 'cors' })
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
         if (!blob) return finish(null);
@@ -43,6 +47,15 @@ function loadSafeImage(url, timeoutMs = 6000) {
   });
 }
 
+async function loadImageWithFallback(primaryUrl, fallbackUrl) {
+  const first = await loadSafeImage(primaryUrl);
+  if (first) return first;
+  if (fallbackUrl && fallbackUrl !== primaryUrl) {
+    return loadSafeImage(fallbackUrl);
+  }
+  return null;
+}
+
 function wrapText(ctx, text, maxWidth, maxLines = 4) {
   const str = String(text || '').trim();
   if (!str) return ['—'];
@@ -60,7 +73,6 @@ function wrapText(ctx, text, maxWidth, maxLines = 4) {
         lines[lines.length - 1] = lines[lines.length - 1].replace(/\s*\S*$/, '…');
         return lines;
       }
-      // Handle single very long word
       if (ctx.measureText(word).width > maxWidth) {
         let slice = word;
         while (slice.length > 1 && ctx.measureText(`${slice}…`).width > maxWidth) {
@@ -91,7 +103,8 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawCoverImage(ctx, img, x, y, w, h, r = 8) {
+/** Draw image filling the box with top-biased crop so product tops/faces are preserved. */
+function drawCoverImageTop(ctx, img, x, y, w, h, r = 10) {
   ctx.save();
   roundRect(ctx, x, y, w, h, r);
   ctx.clip();
@@ -106,7 +119,30 @@ function drawCoverImage(ctx, img, x, y, w, h, r = 8) {
     offsetX = x - (drawW - w) / 2;
   } else {
     drawH = w / imgRatio;
-    offsetY = y - (drawH - h) / 2;
+    // Bias toward the top (15% from top instead of 50%) for fashion items
+    offsetY = y - (drawH - h) * 0.15;
+  }
+  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+  ctx.restore();
+}
+
+/** Draw image completely inside the box without cropping (ideal for official logo). */
+function drawContainImage(ctx, img, x, y, w, h, r = 10) {
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  const imgRatio = img.width / img.height;
+  const boxRatio = w / h;
+  let drawW = w;
+  let drawH = h;
+  let offsetX = x;
+  let offsetY = y;
+  if (imgRatio > boxRatio) {
+    drawH = w / imgRatio;
+    offsetY = y + (h - drawH) / 2;
+  } else {
+    drawW = h * imgRatio;
+    offsetX = x + (w - drawW) / 2;
   }
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
   ctx.restore();
@@ -118,70 +154,91 @@ function formatTaka(amount) {
 }
 
 /**
- * Generates a standard PNG receipt on an HTML5 Canvas.
+ * Generates a clean PNG receipt on an HTML5 Canvas focused on Products & Delivery Info.
  * Returns { dataUrl, blob, filename } so callers can preview, share, or download.
  *
  * @param {Object} params
  * @param {Object} params.order - Raw order object
- * @param {Array} params.items - Array of { name, color, size, sku, qty, serialNo, imageUrl }
+ * @param {Array} params.items - Array of { name, color, size, sku, qty, serialNo, imageUrl, fallbackImageUrl }
  * @param {Object} params.summary - { ref, dateStr, trackCode, status, customerName, customerPhone, customerEmail, isGift, recipientName, recipientPhone, deliveryArea, upazila, address, paymentLabel, paymentValue, subtotal, deliveryCharge, total, advancePaid, dueAmount, refunded, note }
  */
 export async function generateOrderReceiptImage({ order, items = [], summary = {} }) {
   const scale = 2; // 2x Retina sharpness
   const W = 820;
-  const PAD = 36;
+  const PAD = 32;
   const CONTENT_W = W - PAD * 2;
   const FONT = '"Inter", "Segoe UI", "Noto Sans Bengali", Arial, sans-serif';
 
-  // Load all item thumbnails concurrently
-  const loadedImages = await Promise.all(items.map((item) => loadSafeImage(item.imageUrl)));
+  // Load official Big Bazar logo + all item images concurrently
+  const [logoImg, loadedImages] = await Promise.all([
+    loadImageWithFallback('/logo512.png', '/logo192.png'),
+    Promise.all(
+      items.map((item) => loadImageWithFallback(item.imageUrl, item.fallbackImageUrl))
+    ),
+  ]);
 
-  // Pre-measure dynamic text blocks on a scratch canvas
+  // Pre-measure dynamic text blocks
   const measureCanvas = document.createElement('canvas');
   const mCtx = measureCanvas.getContext('2d');
+  const halfW = (CONTENT_W - 14) / 2;
 
   mCtx.font = `500 13px ${FONT}`;
-  const addressLines = wrapText(
-    mCtx,
-    [summary.upazila, summary.address].filter(Boolean).join(', ') || '—',
-    CONTENT_W / 2 - 28,
-    4
-  );
+  const fullAddress = [summary.upazila, summary.address].filter(Boolean).join(', ') || '—';
+  const addressLines = wrapText(mCtx, fullAddress, halfW - 32, 4);
   const custInfoLines = 2 + (summary.customerEmail ? 1 : 0) + (summary.isGift ? 2 : 0);
-  const customerBoxH = Math.max(118, 44 + Math.max(custInfoLines, addressLines.length + 1) * 20 + 18);
+  const deliveryBoxH = Math.max(
+    114,
+    44 + Math.max(custInfoLines, addressLines.length + 1) * 20 + 16
+  );
 
+  // Measure each product row (works cleanly for single or multiple items/images)
+  const imgSize = 96;
+  const itemTextMaxW = CONTENT_W - (14 + imgSize + 18 + 84);
   const itemLayouts = items.map((item) => {
-    mCtx.font = `700 14px ${FONT}`;
-    const nameLines = wrapText(mCtx, item.name || 'Product', CONTENT_W - 150, 2);
-    const rowH = Math.max(114, 28 + nameLines.length * 19 + 30);
-    return { ...item, nameLines, rowH };
+    mCtx.font = `700 14.5px ${FONT}`;
+    const nameLines = wrapText(mCtx, item.name || 'Product', itemTextMaxW, 2);
+
+    const variantParts = [];
+    if (item.color) variantParts.push(`Color: ${item.color}`);
+    if (item.size) variantParts.push(`Size: ${item.size}`);
+    if (item.sku) variantParts.push(`SKU: ${item.sku}`);
+    if (item.serialNo) variantParts.push(`#${item.serialNo}`);
+    const variantStr = variantParts.join('  •  ');
+
+    mCtx.font = `500 12px ${FONT}`;
+    const variantLines = variantStr ? wrapText(mCtx, variantStr, itemTextMaxW, 2) : [];
+
+    const textBlockH = 22 + nameLines.length * 20 + (variantLines.length ? 6 + variantLines.length * 17 : 0) + 18;
+    const rowH = Math.max(imgSize + 20, textBlockH);
+    return { ...item, nameLines, variantLines, rowH };
   });
   const itemsTotalH = itemLayouts.reduce((sum, it) => sum + it.rowH, 0);
 
-  mCtx.font = `400 12.5px ${FONT}`;
-  const noteLines = summary.note ? wrapText(mCtx, `Note: ${summary.note}`, CONTENT_W - 32, 3) : [];
-  const noteBoxH = noteLines.length ? 22 + noteLines.length * 18 + 14 : 0;
+  mCtx.font = `500 12.5px ${FONT}`;
+  const noteLines = summary.note ? wrapText(mCtx, `Note: ${summary.note}`, CONTENT_W - 28, 3) : [];
+  const noteBoxH = noteLines.length ? 20 + noteLines.length * 18 + 12 : 0;
 
-  const headerH = 112;
-  const metaH = 66;
-  const itemsHeaderH = 38;
-  const totalsH = 178;
-  const footerH = 74;
+  const headerH = 88;
+  const metaH = 44;
+  const itemsHeaderH = 36;
+  const totalsH = 166;
+  const footerH = 42;
 
   const totalH =
-    10 + // top accent
-    headerH +
-    14 +
-    metaH +
+    8 + // top crimson bar
     18 +
-    customerBoxH +
-    20 +
+    headerH +
+    12 +
+    metaH +
+    14 +
+    deliveryBoxH +
+    16 +
     itemsHeaderH +
     itemsTotalH +
-    20 +
+    16 +
     totalsH +
-    (noteBoxH ? 14 + noteBoxH : 0) +
-    18 +
+    (noteBoxH ? 12 + noteBoxH : 0) +
+    14 +
     footerH;
 
   const canvas = document.createElement('canvas');
@@ -200,48 +257,44 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   let y = 24;
 
-  // ── 1. Brand Header ───────────────────────────────────────────────────────
-  // Brand Logo Pill
-  ctx.fillStyle = '#ce112d';
-  roundRect(ctx, PAD, y, 48, 48, 10);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `800 22px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('BB', PAD + 24, y + 25);
+  // ── 1. Official Brand Header ───────────────────────────────────────────────
+  const logoBox = 62;
+  if (logoImg) {
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, PAD, y, logoBox, logoBox, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    drawContainImage(ctx, logoImg, PAD + 4, y + 4, logoBox - 8, logoBox - 8, 6);
+  } else {
+    ctx.fillStyle = '#ce112d';
+    roundRect(ctx, PAD, y, logoBox, logoBox, 10);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 24px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BB', PAD + logoBox / 2, y + logoBox / 2 + 1);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
 
-  // Store Title & Info
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#0f172a';
-  ctx.font = `800 24px ${FONT}`;
-  ctx.fillText('BIG BAZAR', PAD + 62, y + 22);
+  ctx.font = `800 22px ${FONT}`;
+  ctx.fillText('BIG BAZAR', PAD + logoBox + 14, y + 26);
 
-  // Baraiyarhat badge
-  const titleW = ctx.measureText('BIG BAZAR').width;
-  ctx.fillStyle = '#fef2f2';
-  roundRect(ctx, PAD + 62 + titleW + 10, y + 5, 102, 20, 4);
-  ctx.fill();
-  ctx.strokeStyle = '#fecaca';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = '#ce112d';
-  ctx.font = `700 10px ${FONT}`;
-  ctx.fillText('BARAIYARHAT', PAD + 62 + titleW + 19, y + 18);
-
-  ctx.fillStyle = '#475569';
-  ctx.font = `500 12px ${FONT}`;
-  ctx.fillText('Jomidar Plaza (2nd Floor), Baraiyarhat, Mirsarai, Chattogram', PAD + 62, y + 42);
   ctx.fillStyle = '#64748b';
-  ctx.font = `500 11.5px ${FONT}`;
-  ctx.fillText('Helpline: 01857045449  |  Web: onlinebigbazar.com', PAD + 62, y + 60);
+  ctx.font = `500 12px ${FONT}`;
+  ctx.fillText('onlinebigbazar.com  •  01857045449', PAD + logoBox + 14, y + 48);
 
-  // Right side: ORDER RECEIPT + Status Badge
+  // Right side: Order # + Status Badge
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#0f172a';
-  ctx.font = `800 16px ${FONT}`;
-  ctx.fillText('ORDER RECEIPT', W - PAD, y + 18);
+  ctx.fillStyle = '#ce112d';
+  ctx.font = `800 18px ${FONT}`;
+  ctx.fillText(`#${summary.ref || '—'}`, W - PAD, y + 22);
 
   const statusText = String(summary.status || order?.status || 'Confirmed').toUpperCase();
   const isConfirmedLike = ['CONFIRMED', 'SHIPPED', 'DELIVERED'].includes(statusText);
@@ -249,80 +302,62 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   const badgeBorder = isConfirmedLike ? '#6ee7b7' : '#fcd34d';
   const badgeFg = isConfirmedLike ? '#047857' : '#b45309';
 
-  ctx.font = `700 11px ${FONT}`;
-  const badgeW = Math.max(92, ctx.measureText(statusText).width + 24);
+  ctx.font = `700 10.5px ${FONT}`;
+  const badgeW = Math.max(88, ctx.measureText(statusText).width + 22);
   ctx.fillStyle = badgeBg;
-  roundRect(ctx, W - PAD - badgeW, y + 28, badgeW, 24, 6);
+  roundRect(ctx, W - PAD - badgeW, y + 32, badgeW, 24, 6);
   ctx.fill();
   ctx.strokeStyle = badgeBorder;
+  ctx.lineWidth = 1;
   ctx.stroke();
   ctx.fillStyle = badgeFg;
   ctx.textAlign = 'center';
-  ctx.fillText(statusText, W - PAD - badgeW / 2, y + 44);
-
+  ctx.fillText(statusText, W - PAD - badgeW / 2, y + 48);
   ctx.textAlign = 'left';
-  y += headerH - 10;
 
-  // Divider
+  y += headerH - 12;
+
+  // ── 2. Compact Meta Bar ────────────────────────────────────────────────────
+  ctx.fillStyle = '#f8fafc';
+  roundRect(ctx, PAD, y, CONTENT_W, metaH, 8);
+  ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(PAD, y);
-  ctx.lineTo(W - PAD, y);
-  ctx.stroke();
-  y += 14;
-
-  // ── 2. Order Meta Strip ───────────────────────────────────────────────────
-  ctx.fillStyle = '#f8fafc';
-  roundRect(ctx, PAD, y, CONTENT_W, metaH, 10);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
   ctx.stroke();
 
-  const metaCols = [
-    { label: 'ORDER ID', value: `#${summary.ref || '—'}` },
-    { label: 'TRACK CODE', value: summary.trackCode || '—' },
-    { label: 'ORDER DATE', value: summary.dateStr || '—' },
-    { label: 'PAYMENT METHOD', value: summary.paymentValue || 'COD' },
-  ];
-  const colW = CONTENT_W / 4;
-  metaCols.forEach((col, i) => {
-    const cx = PAD + 16 + i * colW;
-    ctx.fillStyle = '#64748b';
-    ctx.font = `700 10px ${FONT}`;
-    ctx.fillText(col.label, cx, y + 23);
+  const metaItems = [
+    `Date: ${summary.dateStr || '—'}`,
+    summary.trackCode ? `Track: ${summary.trackCode}` : null,
+    `Payment: ${summary.paymentValue || 'COD'}`,
+  ].filter(Boolean);
 
-    ctx.fillStyle = i === 0 ? '#ce112d' : '#0f172a';
-    ctx.font = `700 13px ${FONT}`;
-    const val = wrapText(ctx, col.value, colW - 22, 1)[0];
-    ctx.fillText(val, cx, y + 45);
-  });
+  ctx.fillStyle = '#334155';
+  ctx.font = `600 12px ${FONT}`;
+  ctx.fillText(metaItems.join('    •    '), PAD + 16, y + 26);
 
-  y += metaH + 18;
+  y += metaH + 14;
 
-  // ── 3. Customer & Delivery Details ────────────────────────────────────────
-  const halfW = (CONTENT_W - 16) / 2;
-
+  // ── 3. Delivery & Customer Info (Main Focus #1) ────────────────────────────
   // Left card: Customer
   ctx.fillStyle = '#ffffff';
-  roundRect(ctx, PAD, y, halfW, customerBoxH, 10);
+  roundRect(ctx, PAD, y, halfW, deliveryBoxH, 10);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
   ctx.stroke();
 
-  ctx.fillStyle = '#64748b';
-  ctx.font = `700 10px ${FONT}`;
-  ctx.fillText('CUSTOMER INFORMATION', PAD + 16, y + 22);
+  ctx.fillStyle = '#ce112d';
+  ctx.font = `700 10.5px ${FONT}`;
+  ctx.fillText('CUSTOMER', PAD + 16, y + 22);
 
   let cy = y + 44;
   ctx.fillStyle = '#0f172a';
-  ctx.font = `700 14px ${FONT}`;
+  ctx.font = `700 14.5px ${FONT}`;
   ctx.fillText(wrapText(ctx, summary.customerName || 'Guest Customer', halfW - 32, 1)[0], PAD + 16, cy);
   cy += 21;
 
   ctx.fillStyle = '#334155';
   ctx.font = `600 13px ${FONT}`;
-  ctx.fillText(`Phone: ${summary.customerPhone || '—'}`, PAD + 16, cy);
+  ctx.fillText(summary.customerPhone || '—', PAD + 16, cy);
   cy += 19;
 
   if (summary.customerEmail) {
@@ -339,29 +374,28 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     cy += 18;
     ctx.fillStyle = '#475569';
     ctx.font = `500 11.5px ${FONT}`;
-    ctx.fillText(`Recipient Phone: ${summary.recipientPhone || '—'}`, PAD + 16, cy);
+    ctx.fillText(`Recipient: ${summary.recipientPhone || '—'}`, PAD + 16, cy);
   }
 
-  // Right card: Delivery
-  const rx = PAD + halfW + 16;
+  // Right card: Delivery Address
+  const rx = PAD + halfW + 14;
   ctx.fillStyle = '#ffffff';
-  roundRect(ctx, rx, y, halfW, customerBoxH, 10);
+  roundRect(ctx, rx, y, halfW, deliveryBoxH, 10);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
   ctx.stroke();
 
-  ctx.fillStyle = '#64748b';
-  ctx.font = `700 10px ${FONT}`;
-  ctx.fillText('DELIVERY ADDRESS', rx + 16, y + 22);
+  ctx.fillStyle = '#ce112d';
+  ctx.font = `700 10.5px ${FONT}`;
+  ctx.fillText('DELIVERY INFO', rx + 16, y + 22);
 
-  // Delivery area badge
   const areaLabel = String(summary.deliveryArea || 'OUTSIDE').toUpperCase();
   ctx.font = `700 10px ${FONT}`;
   const areaW = Math.max(66, ctx.measureText(areaLabel).width + 16);
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#fef2f2';
   roundRect(ctx, rx + halfW - 14 - areaW, y + 10, areaW, 19, 4);
   ctx.fill();
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#ce112d';
   ctx.textAlign = 'center';
   ctx.fillText(areaLabel, rx + halfW - 14 - areaW / 2, y + 23);
   ctx.textAlign = 'left';
@@ -374,18 +408,18 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     dy += 20;
   });
 
-  y += customerBoxH + 20;
+  y += deliveryBoxH + 16;
 
-  // ── 4. Ordered Items List ─────────────────────────────────────────────────
+  // ── 4. Products List (Main Focus #2 — Single & Multi-Item) ─────────────────
   ctx.fillStyle = '#0f172a';
   roundRect(ctx, PAD, y, CONTENT_W, itemsHeaderH, 8);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 11px ${FONT}`;
-  ctx.fillText(`ORDERED ITEMS (${items.length})`, PAD + 16, y + 23);
+  ctx.fillText(`PRODUCTS (${items.length})`, PAD + 16, y + 22);
   ctx.textAlign = 'right';
-  ctx.fillText('QTY & VARIANT', W - PAD - 16, y + 23);
+  ctx.fillText('QTY', W - PAD - 22, y + 22);
   ctx.textAlign = 'left';
 
   y += itemsHeaderH;
@@ -396,24 +430,25 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     ctx.fillStyle = isEven ? '#f8fafc' : '#ffffff';
     ctx.fillRect(PAD, rowY, CONTENT_W, item.rowH);
     ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
     ctx.strokeRect(PAD, rowY, CONTENT_W, item.rowH);
 
-    // Product thumbnail (enlarged for crisp mobile & WhatsApp readability)
-    const imgSize = 92;
+    // Product image box
     const imgX = PAD + 14;
     const imgY = rowY + (item.rowH - imgSize) / 2;
     const img = loadedImages[idx];
 
+    ctx.fillStyle = '#f8fafc';
+    roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
+    ctx.fill();
+
     if (img) {
-      drawCoverImage(ctx, img, imgX, imgY, imgSize, imgSize, 10);
+      drawCoverImageTop(ctx, img, imgX, imgY, imgSize, imgSize, 10);
       ctx.strokeStyle = '#e2e8f0';
       ctx.lineWidth = 1;
       roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#f1f5f9';
-      roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
-      ctx.fill();
       ctx.strokeStyle = '#cbd5e1';
       ctx.stroke();
       ctx.fillStyle = '#94a3b8';
@@ -423,25 +458,29 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
       ctx.textAlign = 'left';
     }
 
-    // Product name
-    let textY = rowY + 30;
+    // Product text (vertically balanced inside row)
+    const contentBlockH =
+      item.nameLines.length * 20 +
+      (item.variantLines.length ? 6 + item.variantLines.length * 17 : 0);
+    let textY = rowY + Math.max(26, (item.rowH - contentBlockH) / 2 + 14);
     const textX = imgX + imgSize + 18;
+
     ctx.fillStyle = '#0f172a';
-    ctx.font = `700 14px ${FONT}`;
+    ctx.font = `700 14.5px ${FONT}`;
     item.nameLines.forEach((line) => {
       ctx.fillText(line, textX, textY);
-      textY += 19;
+      textY += 20;
     });
 
-    // Variant details
-    const variantParts = [];
-    if (item.color) variantParts.push(`Color: ${item.color}`);
-    if (item.size) variantParts.push(`Size: ${item.size}`);
-    if (item.sku) variantParts.push(`SKU: ${item.sku}`);
-    if (item.serialNo) variantParts.push(`#${item.serialNo}`);
-    ctx.fillStyle = '#475569';
-    ctx.font = `500 12px ${FONT}`;
-    ctx.fillText(variantParts.join('   •   ') || 'Standard Variant', textX, textY + 4);
+    if (item.variantLines.length) {
+      textY += 4;
+      ctx.fillStyle = '#475569';
+      ctx.font = `500 12px ${FONT}`;
+      item.variantLines.forEach((vLine) => {
+        ctx.fillText(vLine, textX, textY);
+        textY += 17;
+      });
+    }
 
     // Right Qty pill
     const qtyLabel = `×${item.qty || 1}`;
@@ -460,51 +499,15 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     y += item.rowH;
   });
 
-  y += 20;
+  y += 16;
 
-  // ── 5. Payment & Financial Summary ────────────────────────────────────────
-  const summaryW = 360;
-  const summaryX = W - PAD - summaryW;
-
+  // ── 5. Clean Payment Summary (No extra policy text) ────────────────────────
   ctx.fillStyle = '#f8fafc';
-  roundRect(ctx, summaryX, y, summaryW, totalsH, 10);
+  roundRect(ctx, PAD, y, CONTENT_W, totalsH, 10);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
   ctx.stroke();
 
-  // Left-side QR / Verification Stamp box
-  const stampW = CONTENT_W - summaryW - 18;
-  ctx.fillStyle = '#ffffff';
-  roundRect(ctx, PAD, y, stampW, totalsH, 10);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.stroke();
-
-  ctx.fillStyle = '#0f172a';
-  ctx.font = `700 12px ${FONT}`;
-  ctx.fillText('VERIFICATION & POLICY', PAD + 16, y + 26);
-
-  ctx.fillStyle = '#475569';
-  ctx.font = `500 11.5px ${FONT}`;
-  const policyLines = [
-    '• 100% Fixed Price & Quality Checked',
-    '• Inspect parcel before payment (COD)',
-    '• 7-Day easy size/product exchange',
-    '• Helpline: 01857045449 (9 AM – 10 PM)',
-  ];
-  policyLines.forEach((pLine, i) => {
-    ctx.fillText(pLine, PAD + 16, y + 54 + i * 22);
-  });
-
-  ctx.fillStyle = isConfirmedLike ? '#059669' : '#64748b';
-  ctx.font = `700 11px ${FONT}`;
-  ctx.fillText(
-    isConfirmedLike ? '✓ OFFICIAL CONFIRMED ORDER RECEIPT' : '• ORDER RECEIPT SUMMARY',
-    PAD + 16,
-    y + totalsH - 18
-  );
-
-  // Right-side breakdown rows
   const rows = [
     { label: 'Products Subtotal', value: formatTaka(summary.subtotal) },
     {
@@ -518,42 +521,42 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     },
   ];
 
-  let ry = y + 26;
+  let ry = y + 24;
   rows.forEach((r) => {
     ctx.fillStyle = r.bold ? '#0f172a' : '#475569';
     ctx.font = `${r.bold ? 700 : 500} 13px ${FONT}`;
-    ctx.fillText(r.label, summaryX + 18, ry);
+    ctx.fillText(r.label, PAD + 18, ry);
     ctx.textAlign = 'right';
     ctx.fillStyle = r.bold ? '#0f172a' : '#1e293b';
-    ctx.fillText(r.value, summaryX + summaryW - 18, ry);
+    ctx.fillText(r.value, W - PAD - 18, ry);
     ctx.textAlign = 'left';
-    ry += 24;
+    ry += 23;
   });
 
-  // Due on Delivery highlighted footer inside summary box
-  const dueBarY = y + totalsH - 50;
+  // Due on Delivery highlighted bar
+  const dueBarY = y + totalsH - 48;
   const dueZero = Number(summary.dueAmount) <= 0;
   ctx.fillStyle = dueZero ? '#059669' : '#ce112d';
-  roundRect(ctx, summaryX + 10, dueBarY, summaryW - 20, 40, 8);
+  roundRect(ctx, PAD + 10, dueBarY, CONTENT_W - 20, 38, 8);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `700 12px ${FONT}`;
   ctx.fillText(
     summary.refunded ? 'HELD ADVANCE' : dueZero ? 'PAID IN FULL' : 'DUE ON DELIVERY',
-    summaryX + 22,
-    dueBarY + 25
+    PAD + 22,
+    dueBarY + 23
   );
   ctx.textAlign = 'right';
   ctx.font = `800 17px ${FONT}`;
-  ctx.fillText(formatTaka(summary.dueAmount), summaryX + summaryW - 22, dueBarY + 26);
+  ctx.fillText(formatTaka(summary.dueAmount), W - PAD - 22, dueBarY + 24);
   ctx.textAlign = 'left';
 
   y += totalsH;
 
-  // ── 6. Optional Note ──────────────────────────────────────────────────────
+  // ── 6. Optional Note ───────────────────────────────────────────────────────
   if (noteLines.length) {
-    y += 14;
+    y += 12;
     ctx.fillStyle = '#fffbeb';
     roundRect(ctx, PAD, y, CONTENT_W, noteBoxH, 8);
     ctx.fill();
@@ -563,26 +566,17 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     ctx.fillStyle = '#92400e';
     ctx.font = `600 12px ${FONT}`;
     noteLines.forEach((nl, i) => {
-      ctx.fillText(nl, PAD + 14, y + 22 + i * 18);
+      ctx.fillText(nl, PAD + 14, y + 21 + i * 18);
     });
     y += noteBoxH;
   }
 
-  // ── 7. Bottom Footer ──────────────────────────────────────────────────────
-  y += 18;
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.moveTo(PAD, y);
-  ctx.lineTo(W - PAD, y);
-  ctx.stroke();
-
+  // ── 7. Minimal Footer ──────────────────────────────────────────────────────
+  y += 14;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#0f172a';
-  ctx.font = `700 13px ${FONT}`;
-  ctx.fillText('Thank you for shopping with Big Bazar Baraiyarhat!', W / 2, y + 26);
   ctx.fillStyle = '#64748b';
   ctx.font = `500 11.5px ${FONT}`;
-  ctx.fillText('Track your order anytime at onlinebigbazar.com/track-order', W / 2, y + 46);
+  ctx.fillText('Big Bazar Baraiyarhat  •  onlinebigbazar.com  •  01857045449', W / 2, y + 18);
 
   const dataUrl = canvas.toDataURL('image/png');
   const filename = `BigBazar-Receipt-${summary.ref || 'Order'}.png`;

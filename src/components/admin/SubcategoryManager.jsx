@@ -15,7 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { API_URL, bigBazarApi } from '../../api/client';
+import { API_URL, bigBazarApi, getToken } from '../../api/client';
 import { compressImage, COMPRESS_PRESETS } from '../../utils/imageCompressor';
 import {
   buildSubMetaMap,
@@ -67,7 +67,10 @@ export default function SubcategoryManager({
     setLoadingCounts(true);
     try {
       const base = !API_URL || API_URL === '/' ? '' : String(API_URL).replace(/\/$/, '');
-      const res = await fetch(`${base}/api/products/subcategory-counts`);
+      const token = getToken();
+      const res = await fetch(`${base}/api/products/subcategory-counts`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!res.ok) return;
       const json = await res.json().catch(() => ({}));
       if (Array.isArray(json?.data)) {

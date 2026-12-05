@@ -744,6 +744,7 @@ export default function OrderDetailsPanel({
         qty: item.qty || 1,
         serialNo: p?.serial_no || null,
         imageUrl,
+        fallbackImageUrl: chosenPhoto || null,
       };
     });
 
