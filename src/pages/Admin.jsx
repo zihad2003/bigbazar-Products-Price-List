@@ -23,6 +23,7 @@ import AdminSteadfast from '../components/admin/AdminSteadfast';
 import SuperadminPanel from '../components/admin/SuperadminPanel';
 import ActivityLogsPanel from '../components/admin/ActivityLogsPanel';
 import SubcategoryManager from '../components/admin/SubcategoryManager';
+import HeroBannerManager from '../components/admin/HeroBannerManager';
 import OrderDetailsPanel, { customerNoteText, orderItemNames } from '../components/admin/OrderDetailsPanel';
 import { splitOrderAddress } from '../data/bdLocations';
 import { compressImage, compressImages, COMPRESS_PRESETS, formatFileSize } from '../utils/imageCompressor';
@@ -2256,231 +2257,17 @@ export default function Admin() {
                 </button>
             </div>
 
-            <section className="lg:col-span-2 order-2 rounded-xl border border-white/10 bg-[#111113] p-4 md:p-5 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-white">Home slider</h3>
-                  <p className="text-xs text-zinc-500 mt-0.5">Desktop and mobile banners</p>
-                </div>
-                <span className="h-7 px-2.5 inline-flex items-center rounded-md bg-black/40 border border-white/10 text-[11px] font-medium text-zinc-400">
-                  {siteSettings.main_slides?.length || 0} slides
-                </span>
-              </div>
-
-              {/* Recommended Dimensions Guide */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-zinc-500">Upload size</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { icon: <Monitor size={14} className="text-[#ce112d]" />, title: 'Desktop', size: '2400×1350', note: '16:9 HQ' },
-                      { icon: <Tablet size={14} className="text-[#ce112d]" />, title: 'Tablet', size: '1600×900', note: '16:9' },
-                      { icon: <Smartphone size={14} className="text-[#ce112d]" />, title: 'Mobile', size: '1200×960', note: '5:4' },
-                    ].map(item => (
-                      <div key={item.title} className="rounded-lg border border-white/10 bg-black/30 px-2.5 py-2">
-                        <div className="flex items-center gap-1 text-[11px] font-medium text-zinc-300">
-                          {item.icon}
-                          <span>{item.title}</span>
-                </div>
-                        <p className="mt-1 text-xs font-medium text-white leading-tight">{item.size}</p>
-                        <p className="text-[11px] text-zinc-500">{item.note}</p>
-                    </div>
-                    ))}
-                  </div>
-                    </div>
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-zinc-500">On-site frame</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'auto', label: 'Editorial', desc: '5:4 to 2.4:1' },
-                      { id: 'slim', label: 'Slim', desc: '16:9 / 16:5' },
-                      { id: 'fullscreen', label: 'Tall', desc: '3:4 and 16:9' },
-                  ].map(m => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setSiteSettings({ ...siteSettings, slider_aspect: m.id })}
-                        className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
-                        (siteSettings.slider_aspect || 'auto') === m.id
-                            ? 'bg-[#ce112d] border-[#ce112d] text-white'
-                            : 'bg-black/30 text-zinc-300 hover:text-white border-white/10'
-                      }`}
-                    >
-                        <span className="block text-[11px] font-semibold leading-tight">{m.label}</span>
-                        <span className={`block text-[11px] mt-1 leading-tight ${(siteSettings.slider_aspect || 'auto') === m.id ? 'text-white/80' : 'text-zinc-500'}`}>{m.desc}</span>
-                    </button>
-                  ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {siteSettings.main_slides?.map((slide, i) => (
-                  <div key={slide.id || i} className="bg-black/30 border border-white/10 rounded-lg overflow-hidden">
-                    <div className="relative aspect-[12/5] bg-black">
-                      <img src={slide.image} className="w-full h-full object-cover" alt="" />
-                      <div className="absolute top-2 right-2 flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={i === 0}
-                          onClick={() => {
-                            if (i === 0) return;
-                            const updated = [...siteSettings.main_slides];
-                            [updated[i - 1], updated[i]] = [updated[i], updated[i - 1]];
-                            setSiteSettings({ ...siteSettings, main_slides: updated });
-                          }}
-                          className="w-7 h-7 inline-flex items-center justify-center bg-black/75 text-white rounded-md hover:bg-white/20 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                          title="Move earlier (shows first)"
-                        >
-                          <ArrowUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={i >= (siteSettings.main_slides?.length || 0) - 1}
-                          onClick={() => {
-                            const last = (siteSettings.main_slides?.length || 0) - 1;
-                            if (i >= last) return;
-                            const updated = [...siteSettings.main_slides];
-                            [updated[i], updated[i + 1]] = [updated[i + 1], updated[i]];
-                            setSiteSettings({ ...siteSettings, main_slides: updated });
-                          }}
-                          className="w-7 h-7 inline-flex items-center justify-center bg-black/75 text-white rounded-md hover:bg-white/20 transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                          title="Move later"
-                        >
-                          <ArrowDown size={13} />
-                        </button>
-                      <button
-                        type="button"
-                        onClick={() => setSiteSettings({ ...siteSettings, main_slides: siteSettings.main_slides.filter((_, idx) => idx !== i) })}
-                          className="w-7 h-7 inline-flex items-center justify-center bg-black/75 text-white rounded-md hover:bg-[#ce112d] transition-colors"
-                          title="Delete slide"
-                      >
-                          <Trash2 size={13} />
-                      </button>
-                      </div>
-                      <div className="absolute top-2 left-2">
-                        <span className="h-7 px-2 inline-flex items-center bg-black/75 rounded-md text-[11px] font-medium text-white">
-                          #{i + 1}{slide.width && slide.height ? ` · ${slide.width}×${slide.height}` : ''}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 space-y-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex items-center gap-1.5 text-zinc-400 text-xs shrink-0 w-[88px]">
-                            <Smartphone size={13} className="text-[#ce112d]" />
-                          <span>Mobile</span>
-                          </div>
-                        {slide.mobile_image ? (
-                          <div className="flex items-center gap-2 min-w-0 flex-1">
-                            <div className="w-14 aspect-[5/4] rounded-md overflow-hidden border border-white/10 bg-black shrink-0">
-                              <img src={slide.mobile_image} className="w-full h-full object-cover" alt="Mobile banner" />
-                            </div>
-                            <span className="text-[11px] text-zinc-500 truncate">
-                              {slide.mobile_width && slide.mobile_height ? `${slide.mobile_width} × ${slide.mobile_height}` : 'Phone crop is on'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const updated = [...siteSettings.main_slides];
-                                delete updated[i].mobile_image;
-                                delete updated[i].mobile_aspect_ratio;
-                                delete updated[i].mobile_width;
-                                delete updated[i].mobile_height;
-                                setSiteSettings({ ...siteSettings, main_slides: updated });
-                              }}
-                              className="ml-auto text-[11px] text-zinc-500 hover:text-[#ce112d]"
-                            >
-                              Remove
-                            </button>
-                        </div>
-                        ) : (
-                          <label className="flex-1 flex items-center justify-center gap-2 h-9 rounded-lg border border-dashed border-white/15 hover:border-[#ce112d]/40 bg-black/20 cursor-pointer text-zinc-400 hover:text-white">
-                            <Plus size={13} className="text-[#ce112d]" />
-                            <span className="text-[11px] font-medium">Add phone image</span>
-                            <input
-                              type="file"
-                              className="hidden"
-                              accept="image/*"
-                              disabled={loading}
-                              onChange={e => handleMobileSlideUpload(e, i)}
-                            />
-                          </label>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-medium text-zinc-500 mb-1.5 block">Destination link</label>
-                        <input
-                          value={slide.button_link || slide.product_id || ''}
-                          placeholder="/products or a full link"
-                          onChange={e => {
-                            const updated = [...siteSettings.main_slides];
-                            updated[i] = { ...slide, button_link: e.target.value, product_id: e.target.value };
-                            setSiteSettings({ ...siteSettings, main_slides: updated });
-                          }}
-                          className="w-full bg-black/40 border border-white/10 h-10 px-3 rounded-lg text-xs text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-[#ce112d]/50"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-500">Image fit</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const updated = [...siteSettings.main_slides];
-                            updated[i] = { ...slide, image_fit: slide.image_fit === 'contain' ? 'cover' : 'contain' };
-                            setSiteSettings({ ...siteSettings, main_slides: updated });
-                          }}
-                          className={`h-7 px-2.5 rounded-md text-[11px] font-semibold border ${slide.image_fit === 'contain'
-                            ? 'bg-zinc-800 border-white/20 text-white'
-                            : 'bg-[#ce112d]/20 border-[#ce112d]/40 text-[#ce112d]'
-                          }`}
-                        >
-                          {slide.image_fit === 'contain' ? 'Contain' : 'Cover (Fill)'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              <label className={`md:col-span-2 flex items-center justify-center gap-2 h-11 rounded-xl border border-dashed transition-colors text-zinc-400 ${loading && uploadStatus !== 'idle'
-                    ? 'border-[#ce112d]/50 bg-[#ce112d]/5 cursor-not-allowed'
-                    : 'border-white/15 cursor-pointer bg-black/20 hover:border-[#ce112d]/40 hover:text-white'
-                  }`}>
-                    {loading && uploadStatus !== 'idle'
-                    ? <div className="w-4 h-4 border-2 border-[#ce112d]/30 border-t-[#ce112d] rounded-full animate-spin" />
-                    : <Plus size={16} className="text-[#ce112d]" />}
-                  <span className="text-xs font-semibold">
-                    {loading && uploadStatus !== 'idle'
-                      ? (uploadStatus === 'compressing' ? 'Compressing...' : `Uploading ${uploadProgress.current}/${uploadProgress.total}`)
-                      : 'Add a desktop slide · 2400×1350 or 1920×800'}
-                        </span>
-                  <input type="file" className="hidden" accept="image/*" multiple disabled={loading} onChange={e => handleFileUpload(e, 'slider')} />
-                </label>
-              </div>
-
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
-                Use ↑ ↓ to set show order (Slide #1 plays first). Save after reordering. New uploads keep higher photo quality and load without an extra resize proxy.
-              </p>
-
-              <div className="flex justify-end pt-3 border-t border-white/10">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={async () => {
-                    setLoading(true);
-                    await bigBazarApi.from('site_settings').upsert({ key: 'slider_aspect', value: siteSettings.slider_aspect || 'auto' }, { onConflict: 'key' });
-                    const { error } = await bigBazarApi.from('site_settings').upsert({ key: 'main_slides', value: siteSettings.main_slides }, { onConflict: 'key' });
-                    if (error) setAlertModal({ isOpen: true, title: 'Error', message: error.message, type: 'error' });
-                    else setAlertModal({ isOpen: true, title: 'Live!', message: 'Slider order and settings saved.', type: 'success' });
-                    setLoading(false);
-                  }}
-                  className="inline-flex items-center gap-2 bg-[#ce112d] px-4 h-10 rounded-lg text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {loading ? <RotateCcw size={15} className="animate-spin" /> : <Save size={15} />}
-                  <span>{loading ? 'Saving...' : 'Save slider'}</span>
-                </button>
-              </div>
-            </section>
+            <HeroBannerManager
+              siteSettings={siteSettings}
+              setSiteSettings={setSiteSettings}
+              loading={loading}
+              setLoading={setLoading}
+              uploadStatus={uploadStatus}
+              uploadProgress={uploadProgress}
+              handleFileUpload={handleFileUpload}
+              handleMobileSlideUpload={handleMobileSlideUpload}
+              setAlertModal={setAlertModal}
+            />
 
             {session?.user?.role === 'superadmin' && (
               <section className="lg:col-span-2 order-3 rounded-xl border border-white/10 bg-[#111113] p-4 md:p-5 space-y-3">

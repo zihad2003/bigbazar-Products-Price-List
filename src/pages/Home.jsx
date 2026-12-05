@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, ShoppingBag, Truck, CreditCard, CheckCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -324,7 +324,7 @@ const Home = ({ selectedCategory, setSelectedCategory, searchQuery, onSearchChan
       {settingsLoading && (
         <section className="w-full pt-3 sm:pt-4 md:pt-6">
           <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 md:px-8 lg:px-12">
-            <div className="w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-[11/5] max-h-[52vh] rounded-[1.35rem] sm:rounded-[1.75rem] md:rounded-[2.25rem] bg-neutral-100 animate-pulse" />
+            <div className="w-full aspect-[16/9] min-h-[190px] sm:aspect-[8/3] sm:min-h-[280px] sm:max-h-[460px] rounded-[1.35rem] sm:rounded-[1.75rem] md:rounded-[2.25rem] bg-neutral-100 animate-pulse" />
           </div>
         </section>
       )}
