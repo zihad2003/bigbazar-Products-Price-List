@@ -191,11 +191,11 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     44 + Math.max(custInfoLines, addressLines.length + 1) * 20 + 16
   );
 
-  // Measure each product row (works cleanly for single or multiple items/images)
-  const imgSize = 96;
-  const itemTextMaxW = CONTENT_W - (14 + imgSize + 18 + 84);
+  // Measure each product row (hero focus — works cleanly for single or multiple items/images)
+  const imgSize = 132;
+  const itemTextMaxW = CONTENT_W - (16 + imgSize + 20 + 84);
   const itemLayouts = items.map((item) => {
-    mCtx.font = `700 14.5px ${FONT}`;
+    mCtx.font = `700 16px ${FONT}`;
     const nameLines = wrapText(mCtx, item.name || 'Product', itemTextMaxW, 2);
 
     const variantParts = [];
@@ -205,11 +205,11 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     if (item.serialNo) variantParts.push(`#${item.serialNo}`);
     const variantStr = variantParts.join('  •  ');
 
-    mCtx.font = `500 12px ${FONT}`;
+    mCtx.font = `500 12.5px ${FONT}`;
     const variantLines = variantStr ? wrapText(mCtx, variantStr, itemTextMaxW, 2) : [];
 
-    const textBlockH = 22 + nameLines.length * 20 + (variantLines.length ? 6 + variantLines.length * 17 : 0) + 18;
-    const rowH = Math.max(imgSize + 20, textBlockH);
+    const textBlockH = 24 + nameLines.length * 22 + (variantLines.length ? 8 + variantLines.length * 18 : 0) + 20;
+    const rowH = Math.max(imgSize + 24, textBlockH);
     return { ...item, nameLines, variantLines, rowH };
   });
   const itemsTotalH = itemLayouts.reduce((sum, it) => sum + it.rowH, 0);
@@ -337,7 +337,98 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   y += metaH + 14;
 
-  // ── 3. Delivery & Customer Info (Main Focus #1) ────────────────────────────
+  // ── 3. Products List (Main Hero Focus — Single & Multi-Item) ───────────────
+  ctx.fillStyle = '#0f172a';
+  roundRect(ctx, PAD, y, CONTENT_W, itemsHeaderH, 8);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `700 11px ${FONT}`;
+  ctx.fillText(`PRODUCTS (${items.length})`, PAD + 16, y + 22);
+  ctx.textAlign = 'right';
+  ctx.fillText('QTY', W - PAD - 22, y + 22);
+  ctx.textAlign = 'left';
+
+  y += itemsHeaderH;
+
+  itemLayouts.forEach((item, idx) => {
+    const rowY = y;
+    const isEven = idx % 2 === 1;
+    ctx.fillStyle = isEven ? '#f8fafc' : '#ffffff';
+    ctx.fillRect(PAD, rowY, CONTENT_W, item.rowH);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(PAD, rowY, CONTENT_W, item.rowH);
+
+    // Enlarged product image box
+    const imgX = PAD + 16;
+    const imgY = rowY + (item.rowH - imgSize) / 2;
+    const img = loadedImages[idx];
+
+    ctx.fillStyle = '#f8fafc';
+    roundRect(ctx, imgX, imgY, imgSize, imgSize, 12);
+    ctx.fill();
+
+    if (img) {
+      drawCoverImageTop(ctx, img, imgX, imgY, imgSize, imgSize, 12);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      roundRect(ctx, imgX, imgY, imgSize, imgSize, 12);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `700 14px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`#${item.serialNo || idx + 1}`, imgX + imgSize / 2, imgY + imgSize / 2 + 5);
+      ctx.textAlign = 'left';
+    }
+
+    // Product text (vertically balanced inside row)
+    const contentBlockH =
+      item.nameLines.length * 22 +
+      (item.variantLines.length ? 8 + item.variantLines.length * 18 : 0);
+    let textY = rowY + Math.max(28, (item.rowH - contentBlockH) / 2 + 16);
+    const textX = imgX + imgSize + 20;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 16px ${FONT}`;
+    item.nameLines.forEach((line) => {
+      ctx.fillText(line, textX, textY);
+      textY += 22;
+    });
+
+    if (item.variantLines.length) {
+      textY += 6;
+      ctx.fillStyle = '#475569';
+      ctx.font = `500 12.5px ${FONT}`;
+      item.variantLines.forEach((vLine) => {
+        ctx.fillText(vLine, textX, textY);
+        textY += 18;
+      });
+    }
+
+    // Right Qty pill
+    const qtyLabel = `×${item.qty || 1}`;
+    ctx.font = `800 15px ${FONT}`;
+    const qW = Math.max(50, ctx.measureText(qtyLabel).width + 22);
+    ctx.fillStyle = '#fef2f2';
+    roundRect(ctx, W - PAD - 16 - qW, rowY + (item.rowH - 32) / 2, qW, 32, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#fecaca';
+    ctx.stroke();
+    ctx.fillStyle = '#ce112d';
+    ctx.textAlign = 'center';
+    ctx.fillText(qtyLabel, W - PAD - 16 - qW / 2, rowY + (item.rowH - 32) / 2 + 21);
+    ctx.textAlign = 'left';
+
+    y += item.rowH;
+  });
+
+  y += 16;
+
+  // ── 4. Delivery & Customer Info ────────────────────────────────────────────
   // Left card: Customer
   ctx.fillStyle = '#ffffff';
   roundRect(ctx, PAD, y, halfW, deliveryBoxH, 10);
@@ -409,97 +500,6 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   });
 
   y += deliveryBoxH + 16;
-
-  // ── 4. Products List (Main Focus #2 — Single & Multi-Item) ─────────────────
-  ctx.fillStyle = '#0f172a';
-  roundRect(ctx, PAD, y, CONTENT_W, itemsHeaderH, 8);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `700 11px ${FONT}`;
-  ctx.fillText(`PRODUCTS (${items.length})`, PAD + 16, y + 22);
-  ctx.textAlign = 'right';
-  ctx.fillText('QTY', W - PAD - 22, y + 22);
-  ctx.textAlign = 'left';
-
-  y += itemsHeaderH;
-
-  itemLayouts.forEach((item, idx) => {
-    const rowY = y;
-    const isEven = idx % 2 === 1;
-    ctx.fillStyle = isEven ? '#f8fafc' : '#ffffff';
-    ctx.fillRect(PAD, rowY, CONTENT_W, item.rowH);
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(PAD, rowY, CONTENT_W, item.rowH);
-
-    // Product image box
-    const imgX = PAD + 14;
-    const imgY = rowY + (item.rowH - imgSize) / 2;
-    const img = loadedImages[idx];
-
-    ctx.fillStyle = '#f8fafc';
-    roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
-    ctx.fill();
-
-    if (img) {
-      drawCoverImageTop(ctx, img, imgX, imgY, imgSize, imgSize, 10);
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1;
-      roundRect(ctx, imgX, imgY, imgSize, imgSize, 10);
-      ctx.stroke();
-    } else {
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.stroke();
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = `700 13px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.fillText(`#${item.serialNo || idx + 1}`, imgX + imgSize / 2, imgY + imgSize / 2 + 4);
-      ctx.textAlign = 'left';
-    }
-
-    // Product text (vertically balanced inside row)
-    const contentBlockH =
-      item.nameLines.length * 20 +
-      (item.variantLines.length ? 6 + item.variantLines.length * 17 : 0);
-    let textY = rowY + Math.max(26, (item.rowH - contentBlockH) / 2 + 14);
-    const textX = imgX + imgSize + 18;
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = `700 14.5px ${FONT}`;
-    item.nameLines.forEach((line) => {
-      ctx.fillText(line, textX, textY);
-      textY += 20;
-    });
-
-    if (item.variantLines.length) {
-      textY += 4;
-      ctx.fillStyle = '#475569';
-      ctx.font = `500 12px ${FONT}`;
-      item.variantLines.forEach((vLine) => {
-        ctx.fillText(vLine, textX, textY);
-        textY += 17;
-      });
-    }
-
-    // Right Qty pill
-    const qtyLabel = `×${item.qty || 1}`;
-    ctx.font = `800 14px ${FONT}`;
-    const qW = Math.max(46, ctx.measureText(qtyLabel).width + 20);
-    ctx.fillStyle = '#fef2f2';
-    roundRect(ctx, W - PAD - 16 - qW, rowY + (item.rowH - 30) / 2, qW, 30, 6);
-    ctx.fill();
-    ctx.strokeStyle = '#fecaca';
-    ctx.stroke();
-    ctx.fillStyle = '#ce112d';
-    ctx.textAlign = 'center';
-    ctx.fillText(qtyLabel, W - PAD - 16 - qW / 2, rowY + (item.rowH - 30) / 2 + 20);
-    ctx.textAlign = 'left';
-
-    y += item.rowH;
-  });
-
-  y += 16;
 
   // ── 5. Clean Payment Summary (No extra policy text) ────────────────────────
   ctx.fillStyle = '#f8fafc';
