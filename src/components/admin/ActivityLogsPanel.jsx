@@ -124,6 +124,7 @@ export default function ActivityLogsPanel({ adminTheme = 'dark', isSuperAdmin = 
   };
 
   const handleClearLogs = async () => {
+    if (!window.confirm('Clear all activity logs? This cannot be undone.')) return;
     try {
       const token = await getToken();
       const res = await fetch(`${API_URL}/api/admin/activity-logs`, {

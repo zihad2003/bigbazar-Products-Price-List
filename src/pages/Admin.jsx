@@ -168,7 +168,14 @@ export default function Admin() {
   };
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('orders');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const t = new URLSearchParams(window.location.search).get('tab');
+      return t || 'orders';
+    } catch {
+      return 'orders';
+    }
+  });
   const [subcategoriesData, setSubcategoriesData] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('All');
@@ -188,6 +195,39 @@ export default function Admin() {
   const [confirmation, setConfirmation] = useState({ isOpen: false, title: '', message: '', onConfirm: null, confirmText: 'Delete' });
   const [siteTheme, setSiteTheme] = useState('dark');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Browser Back / Forward support for Admin tabs & mobile order modal
+  const goAdminTab = (tabId) => {
+    setActiveTab(tabId);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tabId);
+      if (url.href !== window.location.href) {
+        window.history.pushState({ adminTab: tabId }, '', url.toString());
+      }
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    const onPopState = (e) => {
+      if (selectedOrder) {
+        setSelectedOrder(null);
+        return;
+      }
+      const nextTab = e.state?.adminTab || new URLSearchParams(window.location.search).get('tab') || 'orders';
+      setActiveTab(nextTab);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [selectedOrder]);
+
+  useEffect(() => {
+    if (!selectedOrder) return;
+    const isMobileOrderModal = activeTab === 'pending-items' || !window.matchMedia('(min-width: 1024px)').matches;
+    if (isMobileOrderModal && !window.history.state?.adminOrder) {
+      window.history.pushState({ adminOrder: true, adminTab: activeTab }, '');
+    }
+  }, [selectedOrder?.id, activeTab]);
   const [visitorCount, setVisitorCount] = useState(0);
   const [pendingCodes, setPendingCodes] = useState([]);
   const [uploadStatus, setUploadStatus] = useState('idle'); // 'idle' | 'compressing' | 'uploading'
@@ -2133,7 +2173,7 @@ export default function Admin() {
               <button
                 key={tab.id}
                 onClick={() => {
-                  setActiveTab(tab.id);
+                  goAdminTab(tab.id);
                   setIsMobileMenuOpen(false);
                   // Order details only belongs on Orders / Pending — close when leaving
                   if (tab.id !== 'orders' && tab.id !== 'pending-items') {

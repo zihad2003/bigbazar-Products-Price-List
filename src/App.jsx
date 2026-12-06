@@ -129,7 +129,9 @@ function PublicLayout() {
 
   // --- Back button support for modals ---
   const openModal = (setter) => {
-    window.history.pushState({ modal: true }, '');
+    if (!window.history.state?.modal) {
+      window.history.pushState({ modal: true }, '');
+    }
     setter(true);
   };
 
@@ -138,6 +140,11 @@ function PublicLayout() {
     setIsCategoryOpen(false);
     setIsAuthOpen(false);
   };
+
+  // Close open modals cleanly on route change without calling history.back()
+  useEffect(() => {
+    closeAllModals();
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -152,7 +159,7 @@ function PublicLayout() {
   const handleCloseModal = (setter) => {
     setter(false);
     // Pop the history entry we pushed when we opened
-    if (window.history.state?.modal) {
+    if (window.history.state?.modal === true) {
       window.history.back();
     }
   };

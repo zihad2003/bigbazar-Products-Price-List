@@ -1936,8 +1936,13 @@ async function sendCriticalAlertEmail(env, conn, entry, { bypassCooldown = false
 </body></html>`;
   const text = `CRITICAL SERVER ALERT — ${entry.title}\nTime: ${nowStr}\nCategory: ${entry.category}\n${entry.message || ''}\n${metaJson}`.trim();
 
-  const { sent, failed } = await deliverSmtpMailEach(readEnv, smtpUser, smtpPass, { from, replyTo, subject, html, text }, recipients);
-  return { ok: sent.length > 0, sent, failed, recipients };
+  try {
+    const { sent, failed } = await deliverSmtpMailEach(readEnv, smtpUser, smtpPass, { from, replyTo, subject, html, text }, recipients);
+    return { ok: sent.length > 0, sent, failed, recipients, reason: sent.length > 0 ? null : 'All recipients failed' };
+  } catch (err) {
+    console.error('critical alert email failed:', err?.message || err);
+    return { ok: false, reason: err?.message || 'SMTP send failed', sent: [], failed: recipients, recipients };
+  }
 }
 
 /**

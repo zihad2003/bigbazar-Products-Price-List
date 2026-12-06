@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ShoppingBag, Truck, CreditCard, Box, Check, Play, Image as ImageIcon, Share2, Award, Zap, AlertCircle, ShoppingCart, ChevronLeft } from 'lucide-react';
@@ -49,17 +49,28 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
       setShowVideo(false);
       setQuantity(1);
 
-      // Back button support: Push state when opening
-      window.history.pushState({ modal: 'product' }, '');
+      // Back button support: Push state when opening (only if not already pushed)
+      if (window.history.state?.modal !== 'product') {
+        window.history.pushState({ modal: 'product' }, '');
+      }
     }
   }, [product, isOpen]);
 
   // Listen for back button to close
   useEffect(() => {
-    const handlePopState = () => { if (isOpen) onClose(); };
+    const handlePopState = () => {
+      if (isOpen) onClose();
+    };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isOpen, onClose]);
+
+  const handleManualClose = () => {
+    onClose();
+    if (window.history.state?.modal === 'product') {
+      window.history.back();
+    }
+  };
 
   // Stable master size list across all colors so switching colors never reorders sizes
   const selectedColorObj = useMemo(() => {
@@ -182,14 +193,14 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
         >
           {/* Mobile Sticky Header */}
           <div className="md:hidden sticky top-0 z-[1200] w-full bg-white/95 backdrop-blur-xl border-b border-neutral-100 flex items-center justify-between px-4 h-16 shrink-0">
-             <button onClick={onClose} className="p-3 -ml-2 text-neutral-800 active:scale-95 transition-all">
+             <button onClick={handleManualClose} className="p-3 -ml-2 text-neutral-800 active:scale-95 transition-all">
                 <ChevronLeft size={24} />
              </button>
              <h1 className="text-sm font-black uppercase tracking-widest truncate max-w-[200px]">{product.name}</h1>
              <div className="w-10"></div>
           </div>
 
-          <button onClick={onClose} className="hidden md:flex absolute top-8 right-8 z-[1200] p-4 bg-black/5 rounded-full hover:bg-[#ce112d] hover:text-white transition-all shadow-sm">
+          <button onClick={handleManualClose} className="hidden md:flex absolute top-8 right-8 z-[1200] p-4 bg-black/5 rounded-full hover:bg-[#ce112d] hover:text-white transition-all shadow-sm">
              <X size={24} />
           </button>
 
@@ -238,7 +249,7 @@ const ProductModal = ({ product, flashSale, isOpen, onClose }) => {
             <div className="space-y-4">
                {/* Breadcrumb Path Tag */}
                <div className="flex items-center gap-2 text-[10px] md:text-xs font-black uppercase tracking-widest text-neutral-400">
-                  <button type="button" onClick={onClose} className="hover:text-black transition-colors">Home</button>
+                  <button type="button" onClick={handleManualClose} className="hover:text-black transition-colors">Home</button>
                   <span>/</span>
                   <span className="text-[#ce112d] font-bold">{product.category || 'Women'}</span>
                   <span>/</span>
