@@ -354,8 +354,16 @@ export default function HeroBannerManager({
                           activeSlide.mobile_image ? mediaSizes.bannerMobile : mediaSizes.banner
                         )}
                         alt={activeSlide.title || 'Mobile Preview'}
-                        className={`w-full h-full ${activeSlide.image_fit === 'contain' ? 'object-contain bg-neutral-100' : 'object-cover'}`}
-                        style={{ objectPosition: activeSlide.object_position || 'top' }}
+                        className={`w-full h-full ${(activeSlide.mobile_image_fit || activeSlide.image_fit) === 'contain' ? 'object-contain bg-neutral-100' : 'object-cover'}`}
+                        style={{
+                          objectPosition: activeSlide.mobile_object_position || activeSlide.object_position || 'top',
+                          ...(Number(activeSlide.mobile_scale) && Number(activeSlide.mobile_scale) !== 1
+                            ? {
+                                transform: `scale(${Number(activeSlide.mobile_scale)})`,
+                                transformOrigin: activeSlide.mobile_object_position || activeSlide.object_position || 'top',
+                              }
+                            : {}),
+                        }}
                         onError={(e) => {
                           const raw = activeSlide.mobile_image || activeSlide.image;
                           if (raw && e.currentTarget.src !== raw) e.currentTarget.src = raw;
@@ -588,55 +596,145 @@ export default function HeroBannerManager({
                   </div>
                 </div>
 
-                {/* Framing Controls: Image Fit + Focus Position */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <span className="text-[10px] font-medium text-zinc-500 block mb-1">Image Fit</span>
-                    <div className="grid grid-cols-2 gap-1">
-                      {[
-                        { id: 'cover', label: 'Cover' },
-                        { id: 'contain', label: 'Contain' },
-                      ].map((fit) => {
-                        const active = (slide.image_fit || 'cover') === fit.id;
-                        return (
-                          <button
-                            key={fit.id}
-                            type="button"
-                            onClick={() => updateSlide(i, { image_fit: fit.id })}
-                            className={`h-7 rounded-md text-[10px] font-semibold border transition-colors ${
-                              active
-                                ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white'
-                                : 'bg-black/30 border-white/10 text-zinc-400 hover:text-white'
-                            }`}
-                          >
-                            {fit.label}
-                          </button>
-                        );
-                      })}
+                {/* Desktop Scaling Controls */}
+                <div className="rounded-lg border border-white/10 bg-black/25 p-2.5 space-y-2">
+                  <span className="text-[10px] font-semibold text-zinc-300 flex items-center gap-1.5">
+                    <Monitor size={11} className="text-[#ce112d]" /> Desktop Scaling
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] font-medium text-zinc-500 block mb-1">Fit</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {[
+                          { id: 'cover', label: 'Cover' },
+                          { id: 'contain', label: 'Contain' },
+                        ].map((fit) => {
+                          const active = (slide.image_fit || 'cover') === fit.id;
+                          return (
+                            <button
+                              key={fit.id}
+                              type="button"
+                              onClick={() => updateSlide(i, { image_fit: fit.id })}
+                              className={`h-7 rounded-md text-[10px] font-semibold border transition-colors ${
+                                active
+                                  ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white'
+                                  : 'bg-black/30 border-white/10 text-zinc-400 hover:text-white'
+                              }`}
+                            >
+                              {fit.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] font-medium text-zinc-500 block mb-1">Crop Focus</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {['top', 'center', 'bottom'].map((pos) => {
+                          const active = (slide.object_position || 'top') === pos;
+                          return (
+                            <button
+                              key={pos}
+                              type="button"
+                              onClick={() => updateSlide(i, { object_position: pos })}
+                              className={`h-7 rounded-md text-[10px] font-semibold capitalize border transition-colors ${
+                                active
+                                  ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white'
+                                  : 'bg-black/30 border-white/10 text-zinc-400 hover:text-white'
+                              }`}
+                            >
+                              {pos}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mobile Scaling Controls (Independent from Desktop) */}
+                <div className="rounded-lg border border-white/10 bg-black/25 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold text-zinc-300 flex items-center gap-1.5">
+                      <Smartphone size={11} className="text-[#ce112d]" /> Mobile Scaling
+                    </span>
+                    <span className="text-[10px] font-semibold text-zinc-400">
+                      {Math.round((Number(slide.mobile_scale) || 1) * 100)}%
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] font-medium text-zinc-500 block mb-1">Mobile Fit</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {[
+                          { id: 'cover', label: 'Cover' },
+                          { id: 'contain', label: 'Contain' },
+                        ].map((fit) => {
+                          const active = (slide.mobile_image_fit || slide.image_fit || 'cover') === fit.id;
+                          return (
+                            <button
+                              key={fit.id}
+                              type="button"
+                              onClick={() => updateSlide(i, { mobile_image_fit: fit.id })}
+                              className={`h-7 rounded-md text-[10px] font-semibold border transition-colors ${
+                                active
+                                  ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white'
+                                  : 'bg-black/30 border-white/10 text-zinc-400 hover:text-white'
+                              }`}
+                            >
+                              {fit.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] font-medium text-zinc-500 block mb-1">Mobile Focus</span>
+                      <div className="grid grid-cols-3 gap-1">
+                        {['top', 'center', 'bottom'].map((pos) => {
+                          const active = (slide.mobile_object_position || slide.object_position || 'top') === pos;
+                          return (
+                            <button
+                              key={pos}
+                              type="button"
+                              onClick={() => updateSlide(i, { mobile_object_position: pos })}
+                              className={`h-7 rounded-md text-[10px] font-semibold capitalize border transition-colors ${
+                                active
+                                  ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white'
+                                  : 'bg-black/30 border-white/10 text-zinc-400 hover:text-white'
+                              }`}
+                            >
+                              {pos}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
 
-                  <div>
-                    <span className="text-[10px] font-medium text-zinc-500 block mb-1">Crop Focus</span>
-                    <div className="grid grid-cols-3 gap-1">
-                      {['top', 'center', 'bottom'].map((pos) => {
-                        const active = (slide.object_position || 'top') === pos;
-                        return (
-                          <button
-                            key={pos}
-                            type="button"
-                            onClick={() => updateSlide(i, { object_position: pos })}
-                            className={`h-7 rounded-md text-[10px] font-semibold capitalize border transition-colors ${
-                              active
-                                ? 'bg-[#ce112d]/20 border-[#ce112d]/50 text-white'
-                                : 'bg-black/30 border-white/10 text-zinc-400 hover:text-white'
-                            }`}
-                          >
-                            {pos}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <span className="text-[10px] font-medium text-zinc-500 shrink-0">Zoom</span>
+                    <input
+                      type="range"
+                      min="0.8"
+                      max="1.5"
+                      step="0.05"
+                      value={Number(slide.mobile_scale) || 1}
+                      onChange={(e) => updateSlide(i, { mobile_scale: Number(e.target.value) })}
+                      className="flex-1 accent-[#ce112d] h-1.5 cursor-pointer"
+                    />
+                    {Number(slide.mobile_scale) && Number(slide.mobile_scale) !== 1 && (
+                      <button
+                        type="button"
+                        onClick={() => updateSlide(i, { mobile_scale: 1 })}
+                        className="text-[10px] text-zinc-400 hover:text-white px-1.5 py-0.5 rounded bg-white/5"
+                      >
+                        Reset
+                      </button>
+                    )}
                   </div>
                 </div>
 

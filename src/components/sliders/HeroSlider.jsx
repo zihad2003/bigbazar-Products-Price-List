@@ -133,8 +133,14 @@ export default function HeroSlider({ slides = [], aspectMode = 'auto' }) {
     }
   };
 
-  const imageFitClass = slide?.image_fit === 'contain' ? 'object-contain bg-neutral-100' : 'object-cover';
-  const objectPos = slide?.object_position || 'top';
+  const activeFit = isMobile
+    ? (slide?.mobile_image_fit || slide?.image_fit || 'cover')
+    : (slide?.image_fit || 'cover');
+  const imageFitClass = activeFit === 'contain' ? 'object-contain bg-neutral-100' : 'object-cover';
+  const objectPos = isMobile
+    ? (slide?.mobile_object_position || slide?.object_position || 'top')
+    : (slide?.object_position || 'top');
+  const mobileScale = isMobile && Number(slide?.mobile_scale) > 0 ? Number(slide.mobile_scale) : 1;
   const isClickable = !!(slide?.button_link || slide?.product_id);
   const hasOverlayCopy = !!(slide?.title?.trim() || slide?.subtitle?.trim() || slide?.cta_text?.trim());
 
@@ -170,7 +176,10 @@ export default function HeroSlider({ slides = [], aspectMode = 'auto' }) {
               src={activeOptimizedUrl}
               alt={slide?.title || 'Hero Banner'}
               className={`absolute inset-0 w-full h-full ${imageFitClass} select-none transition-transform duration-[1.1s] ease-out group-hover:scale-[1.015]`}
-              style={{ objectPosition: objectPos }}
+              style={{
+                objectPosition: objectPos,
+                ...(mobileScale !== 1 ? { transform: `scale(${mobileScale})`, transformOrigin: objectPos } : {}),
+              }}
               loading={current === 0 ? 'eager' : 'lazy'}
               fetchpriority={current === 0 ? 'high' : 'auto'}
               decoding="async"
