@@ -3,7 +3,7 @@
  * Clean, focused layout prioritizing Products & Delivery Info with the official Big Bazar logo.
  */
 
-function loadSafeImage(url, timeoutMs = 6000) {
+function fetchImageViaBlob(url, timeoutMs = 6000) {
   if (!url) return Promise.resolve(null);
   return new Promise((resolve) => {
     let settled = false;
@@ -26,8 +26,10 @@ function loadSafeImage(url, timeoutMs = 6000) {
         ? `${window.location.origin}${url}`
         : url;
 
-    // Fetch as blob to avoid CORS cache-tainting from regular <img> tags
-    fetch(resolvedUrl, { mode: 'cors' })
+    const isSameOrigin =
+      typeof window !== 'undefined' && resolvedUrl.startsWith(window.location.origin);
+
+    fetch(resolvedUrl, { mode: isSameOrigin ? 'same-origin' : 'cors' })
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
         if (!blob) return finish(null);
@@ -45,6 +47,23 @@ function loadSafeImage(url, timeoutMs = 6000) {
       })
       .catch(() => finish(null));
   });
+}
+
+async function loadSafeImage(url, timeoutMs = 6000) {
+  if (!url) return null;
+  const direct = await fetchImageViaBlob(url, timeoutMs);
+  if (direct) return direct;
+
+  // Fallback through weserv CORS proxy for external URLs that block CORS fetch
+  const abs =
+    typeof window !== 'undefined' && url.startsWith('/')
+      ? `${window.location.origin}${url}`
+      : url;
+  if (/^https?:\/\//i.test(abs) && !abs.includes('images.weserv.nl')) {
+    const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(abs)}&w=600&q=85&output=png`;
+    return fetchImageViaBlob(proxied, timeoutMs);
+  }
+  return null;
 }
 
 async function loadImageWithFallback(primaryUrl, fallbackUrl) {
@@ -191,9 +210,9 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     44 + Math.max(custInfoLines, addressLines.length + 1) * 20 + 16
   );
 
-  // Measure each product row (hero focus — works cleanly for single or multiple items/images)
-  const imgSize = 132;
-  const itemTextMaxW = CONTENT_W - (16 + imgSize + 20 + 84);
+  // Measure each product row (hero focus — extra-large product image)
+  const imgSize = 180;
+  const itemTextMaxW = CONTENT_W - (16 + imgSize + 22 + 86);
   const itemLayouts = items.map((item) => {
     mCtx.font = `700 16px ${FONT}`;
     const nameLines = wrapText(mCtx, item.name || 'Product', itemTextMaxW, 2);
@@ -257,8 +276,8 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   let y = 24;
 
-  // ── 1. Official Brand Header ───────────────────────────────────────────────
-  const logoBox = 62;
+  // ── 1. Official Main Brand Header (Emblem + Italic BIG BAZAR Wordmark) ────
+  const logoBox = 64;
   if (logoImg) {
     ctx.fillStyle = '#ffffff';
     roundRect(ctx, PAD, y, logoBox, logoBox, 10);
@@ -280,15 +299,20 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     ctx.textBaseline = 'alphabetic';
   }
 
+  // Main Navbar-style italic wordmark: BIG (crimson) BAZAR (black)
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
+  const wordX = PAD + logoBox + 14;
+  ctx.font = `italic 900 27px ${FONT}`;
+  ctx.fillStyle = '#ce112d';
+  ctx.fillText('BIG', wordX, y + 29);
+  const bigW = ctx.measureText('BIG').width;
   ctx.fillStyle = '#0f172a';
-  ctx.font = `800 22px ${FONT}`;
-  ctx.fillText('BIG BAZAR', PAD + logoBox + 14, y + 26);
+  ctx.fillText('BAZAR', wordX + bigW + 6, y + 29);
 
   ctx.fillStyle = '#64748b';
   ctx.font = `500 12px ${FONT}`;
-  ctx.fillText('onlinebigbazar.com  •  01857045449', PAD + logoBox + 14, y + 48);
+  ctx.fillText('onlinebigbazar.com  •  01857045449', wordX, y + 50);
 
   // Right side: Order # + Status Badge
   ctx.textAlign = 'right';

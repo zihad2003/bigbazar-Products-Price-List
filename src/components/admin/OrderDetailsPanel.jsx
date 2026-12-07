@@ -733,7 +733,10 @@ export default function OrderDetailsPanel({
       const p = findProduct(item, idx);
       const orderedColor = item.color || (idx === 0 ? order.color : null);
       const photos = productPhotosPreferColor(p, orderedColor);
-      const fallbackImg = !photos.length && noteCartItems[idx]?.image ? noteCartItems[idx].image : null;
+      const fallbackImg =
+        noteCartItems[idx]?.image ||
+        (idx === 0 ? order.product_image || order.image_url : null) ||
+        null;
       const chosenPhoto = photos[0] || fallbackImg;
       const imageUrl = chosenPhoto ? getOptimizedUrl(chosenPhoto, mediaSizes.thumbnail) : null;
       return {
