@@ -1383,18 +1383,28 @@ async function resolveOrderNotifyEmails(env, conn) {
     const rows = await conn.execute(
       'SELECT email FROM order_notify_emails ORDER BY id ASC'
     );
+    let adminRows = [];
+    try {
+      adminRows = await conn.execute('SELECT email FROM admin_users ORDER BY id ASC');
+    } catch (_) {}
+
     const list = [];
     const seen = new Set();
-    for (const row of rows || []) {
-      const email = normalizeOptionalEmail(row?.email);
-      if (!email) continue;
+    const pushEmail = (raw) => {
+      const email = normalizeOptionalEmail(raw);
+      if (!email) return;
       const key = email.toLowerCase();
-      if (seen.has(key)) continue;
+      if (seen.has(key)) return;
       seen.add(key);
       list.push(email);
-    }
+    };
+
+    for (const row of rows || []) pushEmail(row?.email);
+    for (const row of adminRows || []) pushEmail(row?.email);
+    for (const sa of getSuperadminEmails(env)) pushEmail(sa);
+
     if (list.length) {
-      console.log('order notify source=db count=', list.length);
+      console.log('order notify source=db+admins count=', list.length);
       return list;
     }
 
@@ -6485,6 +6495,13 @@ app.post('/admin/managers', requireAuth, requireSuperAdmin, async (c) => {
         'INSERT INTO admin_users (email, password_hash, role) VALUES (?, ?, ?)',
         [cleanEmail, hash, 'admin']
       );
+      try {
+        await ensureOrderNotifyEmailsTable(conn);
+        await conn.execute(
+          'INSERT IGNORE INTO order_notify_emails (email, label) VALUES (?, ?)',
+          [cleanEmail, 'Admin']
+        );
+      } catch (_) {}
     } catch (insertErr) {
       if (/Duplicate entry/i.test(String(insertErr?.message || ''))) {
         return c.json({ error: 'An admin with this email already exists' }, 400);

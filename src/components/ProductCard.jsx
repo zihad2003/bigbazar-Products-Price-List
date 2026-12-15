@@ -1,8 +1,10 @@
-﻿import React from 'react';
-import { Instagram } from 'lucide-react';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Check, Instagram, ShoppingBag } from 'lucide-react';
 import { calculatePrice } from '../utils/pricing';
 import { getOptimizedUrl, mediaSizes } from '../utils/media';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useCart } from '../contexts/CartContext';
 
 const parseArr = (raw) => {
   if (Array.isArray(raw)) return raw;
@@ -41,9 +43,12 @@ const colorSwatches = (product) => {
 };
 
 export const ProductCard = ({ product, onClick }) => {
+  const navigate = useNavigate();
+  const { cartItems, addToCart } = useCart();
   const { price, originalPrice, hasDiscount } = calculatePrice(product);
   const [imgFailed, setImgFailed] = React.useState(false);
   const [activeSwatch, setActiveSwatch] = React.useState(0);
+  const [userPickedColor, setUserPickedColor] = React.useState(false);
   const swatches = colorSwatches(product);
 
   // Choose the best candidate for the display image (never use Instagram video URL as a photo)
@@ -61,6 +66,7 @@ export const ProductCard = ({ product, onClick }) => {
   React.useEffect(() => {
     setImgFailed(false);
     setActiveSwatch(0);
+    setUserPickedColor(false);
   }, [product?.id]);
 
   React.useEffect(() => {
@@ -78,13 +84,53 @@ export const ProductCard = ({ product, onClick }) => {
     ? (product.name_bn || product.name) 
     : (product.name_en || product.name);
 
-  const openProduct = () => onClick?.(product);
+  const openProduct = () => (onClick ? onClick(product) : navigate(`/product/${product.id}`));
 
-  // Open the product page so the shopper confirms size/color before the form
-  const orderNow = (e) => {
+  const selectedColor = swatches[activeSwatch]?.name || '';
+  const availableSizes = React.useMemo(() => {
+    const colorSizes = parseArr(product?.available_colors)?.[activeSwatch]?.sizes;
+    const rawSizes = Array.isArray(colorSizes) && colorSizes.length ? colorSizes : parseArr(product?.available_sizes);
+    return rawSizes
+      .map((s) => (typeof s === 'object' ? String(s?.name || '').trim() : String(s || '').trim()))
+      .filter(Boolean);
+  }, [product?.available_colors, product?.available_sizes, activeSwatch]);
+
+  const effectiveSize = availableSizes.length === 1 ? availableSizes[0] : '';
+  const needsVariantSelection =
+    availableSizes.length > 1 || (swatches.length > 1 && !userPickedColor);
+
+  const inCartQty = product.is_sold_out
+    ? 0
+    : cartItems.reduce((sum, item) => {
+        const match =
+          String(item.id) === String(product.id) &&
+          (!selectedColor || (item.selectedColor || '') === selectedColor) &&
+          (!effectiveSize || (item.selectedSize || '') === effectiveSize);
+        return match ? sum + (parseInt(item.quantity, 10) || 1) : sum;
+      }, 0);
+  const isInCart = inCartQty > 0;
+
+  const handleAddToCart = (e) => {
     e.stopPropagation();
     if (product.is_sold_out) return;
-    onClick?.(product);
+    if (needsVariantSelection) {
+      openProduct();
+      return;
+    }
+    addToCart(product, 1, effectiveSize, selectedColor);
+  };
+
+  const handleBuyNow = (e) => {
+    e.stopPropagation();
+    if (product.is_sold_out) return;
+    if (needsVariantSelection) {
+      openProduct();
+      return;
+    }
+    const params = new URLSearchParams({ product: String(product.id), qty: '1' });
+    if (selectedColor) params.set('color', selectedColor);
+    if (effectiveSize) params.set('size', effectiveSize);
+    navigate(`/checkout?${params.toString()}`);
   };
 
   return (
@@ -200,6 +246,7 @@ export const ProductCard = ({ product, onClick }) => {
                     e.stopPropagation();
                     setImgFailed(false);
                     setActiveSwatch(i);
+                    setUserPickedColor(true);
                   }}
                   className={`w-7 h-8 md:w-8 md:h-9 rounded-md overflow-hidden border bg-neutral-50 transition-all ${
                     activeSwatch === i
@@ -225,10 +272,39 @@ export const ProductCard = ({ product, onClick }) => {
               ))}
             </div>
           )}
-          {product.is_sold_out && (
+
+          {product.is_sold_out ? (
             <span className="inline-block w-fit px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-500 text-[10px] font-bold uppercase tracking-wider">
               {language === 'bn' ? 'স্টক নেই' : 'Sold Out'}
             </span>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className={`h-8 sm:h-9 px-2 rounded-xl text-[10px] sm:text-xs font-bold border transition-all flex items-center justify-center gap-1 active:scale-95 ${
+                  isInCart
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-700'
+                    : 'bg-neutral-50 border-neutral-200 text-neutral-800 hover:bg-neutral-100 hover:border-neutral-300'
+                }`}
+              >
+                {isInCart ? <Check size={12} strokeWidth={2.5} /> : <ShoppingBag size={12} />}
+                <span className="truncate">
+                  {isInCart
+                    ? (language === 'bn' ? `ব্যাগে (${inCartQty})` : `In Bag (${inCartQty})`)
+                    : (language === 'bn' ? 'ব্যাগ' : 'Add to Cart')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="h-8 sm:h-9 px-2 rounded-xl text-[10px] sm:text-xs font-bold bg-[#ce112d] hover:bg-[#b00e26] text-white transition-all flex items-center justify-center active:scale-95 shadow-sm"
+              >
+                <span className="truncate">
+                  {language === 'bn' ? 'এখনই কিনুন' : 'Buy Now'}
+                </span>
+              </button>
+            </div>
           )}
         </div>
       </div>
