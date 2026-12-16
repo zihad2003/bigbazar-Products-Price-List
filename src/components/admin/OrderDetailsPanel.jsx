@@ -574,7 +574,7 @@ export default function OrderDetailsPanel({
         tracking_code: data.tracking_code,
         steadfast_consignment_id: data.consignment_id,
         steadfast_status: data.steadfast_status,
-        status: order.status === 'Pending' ? 'Shipped' : order.status,
+        status: !order.status || order.status === 'Pending' || order.status === 'Confirmed' ? 'Shipped' : order.status,
       });
     } catch (err) {
       setSfMsg(err.message || 'Network error');
@@ -600,6 +600,7 @@ export default function OrderDetailsPanel({
       onOrderPatched?.({
         ...order,
         steadfast_status: data.steadfast_status || order.steadfast_status,
+        status: data.status || order.status,
       });
     } catch (err) {
       setSfMsg(err.message || 'Network error');
@@ -869,33 +870,50 @@ export default function OrderDetailsPanel({
   return (
     <div className={`flex flex-col bg-[#0a0a0c] ${isModal ? 'h-full max-h-[100dvh] md:max-h-[90vh]' : 'h-full'}`}>
       {/* Header */}
-      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-4 md:px-5 py-3.5 border-b border-white/10 bg-black/30">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-white">
-            Order <span className="text-[#ce112d]">#{ref}</span>
-          </h3>
-          <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
-            {new Date(order.created_at).toLocaleString()} · {order.status || '—'}
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-            {refunded && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25">
-                Advance refunded · অ্যাডভান্স ফেরত দেওয়া হয়েছে
-              </span>
-            )}
-            {contacted && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/25">
-                <MessageCircle size={10} /> Contacted
-              </span>
-            )}
-            {nearArea && (
-              <span className="inline-flex text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/5 text-zinc-400 border border-white/10">
-                Near {nearArea}
-              </span>
-            )}
+      <div className="shrink-0 px-4 md:px-5 py-3 border-b border-white/10 bg-black/30 space-y-2.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-semibold text-white">
+              Order <span className="text-[#ce112d]">#{ref}</span>
+            </h3>
+            <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+              {new Date(order.created_at).toLocaleString()} · {order.status || '—'}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              {refunded && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25">
+                  Advance refunded · অ্যাডভান্স ফেরত দেওয়া হয়েছে
+                </span>
+              )}
+              {contacted && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/25">
+                  <MessageCircle size={10} /> Contacted
+                </span>
+              )}
+              {nearArea && (
+                <span className="inline-flex text-[10px] font-medium px-2 py-0.5 rounded-md bg-white/5 text-zinc-400 border border-white/10">
+                  Near {nearArea}
+                </span>
+              )}
+            </div>
           </div>
+
+          {isModal && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose?.();
+              }}
+              aria-label="Close order details"
+              className="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-zinc-200 bg-white/10 border border-white/15 hover:bg-white/20 hover:text-white active:scale-95 transition-all touch-manipulation"
+            >
+              <X size={18} />
+            </button>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={openEditModal}
@@ -966,15 +984,6 @@ export default function OrderDetailsPanel({
           >
             <Trash2 size={14} />
           </button>
-          {isModal && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-9 h-9 rounded-lg flex items-center justify-center text-zinc-400 border border-white/10 hover:bg-white/5 hover:text-white transition-colors"
-            >
-              <X size={16} />
-            </button>
-          )}
         </div>
       </div>
 

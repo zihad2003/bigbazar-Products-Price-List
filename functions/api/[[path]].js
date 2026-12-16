@@ -4194,6 +4194,11 @@ app.put('/orders/:id', requireAuth, requireAdmin, async (c) => {
     }
 
     await tx.commit();
+    const wasAdvancePaid = Boolean(currentOrder.is_advance_paid);
+    const nowAdvancePaid = o.is_advance_paid !== undefined ? Boolean(o.is_advance_paid) : wasAdvancePaid;
+    const refundApplied = cancelWithAdvance || (fields.advance_refunded === 1 && !alreadyRefunded);
+    const prevStatus = String(currentOrder.status || '');
+    const nextStatus = o.status !== undefined ? String(o.status || '') : prevStatus;
     if (nextStatus !== prevStatus) {
       runInBackground(c, () =>
         logServerActivity(c.env, conn, {
@@ -4210,11 +4215,6 @@ app.put('/orders/:id', requireAuth, requireAdmin, async (c) => {
       await bumpCatalogVersion(c);
       runInBackground(c, () => prewarmCatalogCache(c));
     }
-    const wasAdvancePaid = Boolean(currentOrder.is_advance_paid);
-    const nowAdvancePaid = o.is_advance_paid !== undefined ? Boolean(o.is_advance_paid) : wasAdvancePaid;
-    const refundApplied = cancelWithAdvance || (fields.advance_refunded === 1 && !alreadyRefunded);
-    const prevStatus = String(currentOrder.status || '');
-    const nextStatus = o.status !== undefined ? String(o.status || '') : prevStatus;
     const becameConfirmed =
       nextStatus === 'Confirmed'
       && prevStatus !== 'Confirmed'
@@ -4555,7 +4555,7 @@ app.post('/orders/:id/steadfast', requireAuth, requireAdmin, async (c) => {
         tracking_code = ?,
         steadfast_consignment_id = ?,
         steadfast_status = ?,
-        status = CASE WHEN status = 'Pending' OR status IS NULL OR status = '' THEN 'Shipped' ELSE status END
+        status = CASE WHEN status IN ('Pending', 'Confirmed') OR status IS NULL OR status = '' THEN 'Shipped' ELSE status END
       WHERE id = ?`,
       [tracking, consignmentId, sfStatus, id]
     );
@@ -4574,7 +4574,69 @@ app.post('/orders/:id/steadfast', requireAuth, requireAdmin, async (c) => {
   }
 });
 
-// GET /orders/:id/steadfast — refresh Steadfast status
+function mapSteadfastToOrderStatus(sfStatus, currentStatus) {
+  const s = String(sfStatus || '').trim().toLowerCase();
+  if (!s || currentStatus === 'Deleted') return currentStatus;
+  if (
+    s === 'delivered' ||
+    s === 'delivered_approval_pending' ||
+    s === 'partial_delivered' ||
+    s === 'partial_delivered_approval_pending'
+  ) {
+    return 'Delivered';
+  }
+  if (s === 'cancelled' || s === 'cancelled_approval_pending') {
+    return 'Canceled';
+  }
+  if (currentStatus === 'Pending' || currentStatus === 'Confirmed' || !currentStatus) {
+    return 'Shipped';
+  }
+  return currentStatus;
+}
+
+async function syncSingleOrderSteadfast(env, conn, order) {
+  let data;
+  if (order.tracking_code) {
+    data = await steadfastStatusByTracking(env, order.tracking_code);
+  } else if (order.steadfast_consignment_id) {
+    data = await steadfastStatusByCid(env, order.steadfast_consignment_id);
+  } else {
+    data = await steadfastStatusByInvoice(env, orderInvoiceId(order));
+  }
+  const sfStatus =
+    (typeof data?.delivery_status === 'string' && data.delivery_status) ||
+    data?.consignment?.delivery_status ||
+    data?.consignment?.status ||
+    null;
+
+  let nextStatus = order.status;
+  if (sfStatus) {
+    nextStatus = mapSteadfastToOrderStatus(sfStatus, order.status);
+    if (nextStatus !== order.status) {
+      await conn.execute('UPDATE orders SET steadfast_status = ?, status = ? WHERE id = ?', [
+        String(sfStatus),
+        nextStatus,
+        order.id,
+      ]);
+      await logServerActivity(env, conn, {
+        level: 'info',
+        category: 'order',
+        title: `Steadfast auto-updated #${String(order.id).slice(-6).toUpperCase()} → ${nextStatus}`,
+        message: `Courier status: ${sfStatus}`,
+        actor: 'steadfast-sync',
+        meta: { order_id: order.id, steadfast_status: sfStatus, from: order.status, to: nextStatus },
+      });
+    } else if (String(sfStatus) !== String(order.steadfast_status || '')) {
+      await conn.execute('UPDATE orders SET steadfast_status = ? WHERE id = ?', [
+        String(sfStatus),
+        order.id,
+      ]);
+    }
+  }
+  return { data, sfStatus, nextStatus };
+}
+
+// GET /orders/:id/steadfast — refresh Steadfast status & auto-update order status
 app.get('/orders/:id/steadfast', requireAuth, requireAdmin, async (c) => {
   const id = c.req.param('id');
   const cfg = getSteadfastConfig(c.env);
@@ -4587,27 +4649,63 @@ app.get('/orders/:id/steadfast', requireAuth, requireAdmin, async (c) => {
   if (!order) return c.json({ error: 'Order not found' }, 404);
 
   try {
-    let data;
-    if (order.tracking_code) {
-      data = await steadfastStatusByTracking(c.env, order.tracking_code);
-    } else if (order.steadfast_consignment_id) {
-      data = await steadfastStatusByCid(c.env, order.steadfast_consignment_id);
-    } else {
-      data = await steadfastStatusByInvoice(c.env, orderInvoiceId(order));
-    }
-    // Packzy status APIs return { status: 200, delivery_status: "delivered" }
-    // create_order returns { consignment: { status, tracking_code, ... } }
-    const sfStatus =
-      (typeof data?.delivery_status === 'string' && data.delivery_status) ||
-      data?.consignment?.delivery_status ||
-      data?.consignment?.status ||
-      null;
-    if (sfStatus) {
-      await conn.execute('UPDATE orders SET steadfast_status = ? WHERE id = ?', [String(sfStatus), id]);
-    }
-    return c.json({ success: true, data, steadfast_status: sfStatus, tracking_code: order.tracking_code });
+    const { data, sfStatus, nextStatus } = await syncSingleOrderSteadfast(c.env, conn, order);
+    return c.json({
+      success: true,
+      data,
+      steadfast_status: sfStatus,
+      status: nextStatus,
+      tracking_code: order.tracking_code,
+    });
   } catch (err) {
     return c.json({ error: err.message || 'Status check failed' }, 502);
+  }
+});
+
+// POST /admin/steadfast/sync-orders — auto-sync open Steadfast orders
+app.post('/admin/steadfast/sync-orders', requireAuth, requireAdmin, async (c) => {
+  const cfg = getSteadfastConfig(c.env);
+  if (!cfg.configured) return c.json({ skipped: true, updated: [] });
+
+  const conn = getDb(c.env);
+  await ensureOrderSteadfastColumns(conn);
+  try {
+    const rows = await conn.execute(
+      `SELECT id, status, tracking_code, steadfast_consignment_id, steadfast_status
+       FROM orders
+       WHERE (tracking_code IS NOT NULL AND tracking_code != ''
+              OR steadfast_consignment_id IS NOT NULL AND steadfast_consignment_id != '')
+         AND status NOT IN ('Delivered', 'Completed', 'Canceled', 'Cancelled', 'Deleted')
+       ORDER BY created_at DESC
+       LIMIT 30`
+    );
+    const list = Array.isArray(rows) ? rows : [];
+    const updated = [];
+    for (let i = 0; i < list.length; i += 5) {
+      const batch = list.slice(i, i + 5);
+      await Promise.all(
+        batch.map(async (ord) => {
+          try {
+            const { sfStatus, nextStatus } = await syncSingleOrderSteadfast(c.env, conn, ord);
+            if (
+              (sfStatus && String(sfStatus) !== String(ord.steadfast_status || '')) ||
+              nextStatus !== ord.status
+            ) {
+              updated.push({
+                id: ord.id,
+                steadfast_status: sfStatus || ord.steadfast_status,
+                status: nextStatus,
+              });
+            }
+          } catch (_) {
+            // ignore individual courier lookup timeout
+          }
+        })
+      );
+    }
+    return c.json({ success: true, checked: list.length, updated });
+  } catch (err) {
+    return c.json({ error: err?.message || 'Steadfast sync failed', updated: [] }, 500);
   }
 });
 

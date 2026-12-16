@@ -7,7 +7,7 @@ import {
   AlertCircle, Instagram, CheckCircle2, Clock, Upload, Save, Download, Package, Box,
   Sun, Moon, Star, RotateCcw, Archive, MessageSquare, Users, User, Phone, MapPin, Truck, ShieldCheck, Menu, Copy, ExternalLink,
   Pencil, ChevronDown, ArrowRight, ArrowLeft, ArrowUp, ArrowDown, Video, Eye, EyeOff, Sparkles, BarChart3, Filter,
-  Smartphone, Monitor, Tablet, Shield, ShoppingCart, Mail, Activity
+  Smartphone, Monitor, Tablet, Shield, ShoppingCart, Mail, Activity, LayoutDashboard
 } from 'lucide-react';
 import { extractInstagramId } from '../utils/instagram';
 import { getOptimizedUrl, mediaSizes } from '../utils/media';
@@ -24,6 +24,7 @@ import SuperadminPanel from '../components/admin/SuperadminPanel';
 import ActivityLogsPanel from '../components/admin/ActivityLogsPanel';
 import SubcategoryManager from '../components/admin/SubcategoryManager';
 import HeroBannerManager from '../components/admin/HeroBannerManager';
+import AdminOverview from '../components/admin/AdminOverview';
 import OrderDetailsPanel, { customerNoteText, orderItemNames } from '../components/admin/OrderDetailsPanel';
 import { splitOrderAddress } from '../data/bdLocations';
 import { compressImage, compressImages, COMPRESS_PRESETS, formatFileSize } from '../utils/imageCompressor';
@@ -171,9 +172,9 @@ export default function Admin() {
   const [activeTab, setActiveTab] = useState(() => {
     try {
       const t = new URLSearchParams(window.location.search).get('tab');
-      return t || 'orders';
+      return t || 'overview';
     } catch {
-      return 'orders';
+      return 'overview';
     }
   });
   const [subcategoriesData, setSubcategoriesData] = useState(null);
@@ -214,7 +215,7 @@ export default function Admin() {
         setSelectedOrder(null);
         return;
       }
-      const nextTab = e.state?.adminTab || new URLSearchParams(window.location.search).get('tab') || 'orders';
+      const nextTab = e.state?.adminTab || new URLSearchParams(window.location.search).get('tab') || 'overview';
       setActiveTab(nextTab);
     };
     window.addEventListener('popstate', onPopState);
@@ -223,11 +224,21 @@ export default function Admin() {
 
   useEffect(() => {
     if (!selectedOrder) return;
-    const isMobileOrderModal = activeTab === 'pending-items' || !window.matchMedia('(min-width: 1024px)').matches;
-    if (isMobileOrderModal && !window.history.state?.adminOrder) {
+    const isModalOrder =
+      activeTab === 'overview' ||
+      activeTab === 'pending-items' ||
+      !window.matchMedia('(min-width: 1024px)').matches;
+    if (isModalOrder && !window.history.state?.adminOrder) {
       window.history.pushState({ adminOrder: true, adminTab: activeTab }, '');
     }
   }, [selectedOrder?.id, activeTab]);
+
+  const closeSelectedOrder = () => {
+    setSelectedOrder(null);
+    if (window.history.state?.adminOrder) {
+      window.history.back();
+    }
+  };
   const [visitorCount, setVisitorCount] = useState(0);
   const [pendingCodes, setPendingCodes] = useState([]);
   const [uploadStatus, setUploadStatus] = useState('idle'); // 'idle' | 'compressing' | 'uploading'
@@ -714,6 +725,46 @@ export default function Admin() {
     poll();
     return () => {
       stopped = true;
+      clearInterval(timer);
+    };
+  }, [session]);
+
+  // Auto-sync Steadfast courier statuses into open orders (every 2 minutes)
+  useEffect(() => {
+    if (!session) return undefined;
+    let stopped = false;
+    const syncSteadfastOrders = async () => {
+      try {
+        const token = getToken();
+        if (!token) return;
+        const base = !API_URL || API_URL === '/' ? '' : String(API_URL).replace(/\/$/, '');
+        const res = await fetch(`${base}/api/admin/steadfast/sync-orders`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok || stopped) return;
+        const json = await res.json().catch(() => ({}));
+        const updates = Array.isArray(json.updated) ? json.updated : [];
+        if (!updates.length) return;
+        const byId = new Map(updates.map((u) => [String(u.id), u]));
+        setOrders((prev) =>
+          prev.map((o) => {
+            const hit = byId.get(String(o.id));
+            return hit ? { ...o, status: hit.status, steadfast_status: hit.steadfast_status } : o;
+          })
+        );
+        setSelectedOrder((prev) => {
+          if (!prev) return prev;
+          const hit = byId.get(String(prev.id));
+          return hit ? { ...prev, status: hit.status, steadfast_status: hit.steadfast_status } : prev;
+        });
+      } catch (_) {}
+    };
+    const initial = setTimeout(syncSteadfastOrders, 3500);
+    const timer = setInterval(syncSteadfastOrders, 120000);
+    return () => {
+      stopped = true;
+      clearTimeout(initial);
       clearInterval(timer);
     };
   }, [session]);
@@ -2150,6 +2201,7 @@ export default function Admin() {
           </div>
           <nav className="space-y-1">
             {[
+              { id: 'overview', icon: <LayoutDashboard size={18} />, label: 'Overview' },
               { id: 'pending-items', icon: <Package size={18} />, label: 'Pending Items', count: orders.filter(o => o && o.status === 'Pending').length },
               { id: 'orders', icon: <ShoppingBag size={18} />, label: 'All Orders', count: orders.filter(o => o && o.status !== 'Deleted').length },
               { id: 'deleted', icon: <Archive size={18} />, label: 'Deleted', count: orders.filter(o => o && o.status === 'Deleted').length },
@@ -2175,8 +2227,8 @@ export default function Admin() {
                 onClick={() => {
                   goAdminTab(tab.id);
                   setIsMobileMenuOpen(false);
-                  // Order details only belongs on Orders / Pending — close when leaving
-                  if (tab.id !== 'orders' && tab.id !== 'pending-items') {
+                  // Order details only belongs on Overview / Orders / Pending — close when leaving
+                  if (tab.id !== 'overview' && tab.id !== 'orders' && tab.id !== 'pending-items') {
                     setSelectedOrder(null);
                   }
                   if (tab.id === 'settings' || tab.id === 'subcategories') {
@@ -2261,7 +2313,43 @@ export default function Admin() {
 
       {/* Main Content */}
       <main className={`flex-1 p-4 md:p-12 overflow-y-auto no-scrollbar ${adminTheme === 'light' ? 'bg-slate-50' : 'bg-[#0a0a0c]'}`}>
-        {activeTab === 'reports' ? (
+        {/* Shared Order Details Modal (Overview, Pending Items, and Mobile Orders) */}
+        {selectedOrder && (activeTab === 'overview' || activeTab === 'pending-items' || (activeTab === 'orders' && !window.matchMedia('(min-width: 1024px)').matches)) && (
+          <div className="fixed inset-0 z-[1200] bg-black/80 flex items-end md:items-center justify-center p-0 md:p-6 backdrop-blur-sm" onClick={closeSelectedOrder}>
+            <div
+              className="relative w-full md:max-w-2xl md:rounded-xl overflow-hidden shadow-2xl border-t md:border border-white/10 bg-[#0a0a0c] h-[100dvh] md:h-auto md:max-h-[90vh]"
+              onClick={e => e.stopPropagation()}
+            >
+              <OrderDetailsPanel
+                order={selectedOrder}
+                products={products}
+                variant="modal"
+                onClose={closeSelectedOrder}
+                onCopyFull={copyFullOrderDetails}
+                onCopy={copyToClipboard}
+                onDelete={(id) => { deleteOrder(id); closeSelectedOrder(); }}
+                onTogglePayment={togglePaymentStatus}
+                onRecordAdvance={recordAdvance}
+                onUpdateStatus={updateOrderStatus}
+                onEditNote={updateOrderNote}
+                onOrderPatched={patchSelectedOrder}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'overview' ? (
+          <AdminOverview
+            orders={orders}
+            products={products}
+            onOpenOrder={(order) => setSelectedOrder(order)}
+            onNavigateTab={(tabId) => goAdminTab(tabId)}
+            onRefreshAll={() => {
+              fetchOrders();
+              fetchProducts();
+            }}
+          />
+        ) : activeTab === 'reports' ? (
           <AdminReports orders={orders} ordersTotal={ordersTotal} products={products} reviews={reviews} />
         ) : activeTab === 'shoppers' ? (
           <AdminShoppers products={products} onConverted={fetchOrders} />
@@ -3688,31 +3776,6 @@ export default function Admin() {
                               </div>
                             );
                         })()}
-
-            {/* Mobile / Shared Order Details Modal */}
-            {selectedOrder && (activeTab === 'pending-items' || (activeTab === 'orders' && !window.matchMedia('(min-width: 1024px)').matches)) && (
-              <div className="fixed inset-0 z-[1200] bg-black/80 flex items-end md:items-center justify-center p-0 md:p-6 backdrop-blur-sm" onClick={() => setSelectedOrder(null)}>
-                <div
-                  className="relative w-full md:max-w-2xl md:rounded-xl overflow-hidden shadow-2xl border-t md:border border-white/10 bg-[#0a0a0c] h-[100dvh] md:h-auto md:max-h-[90vh]"
-                  onClick={e => e.stopPropagation()}
-                >
-                  <OrderDetailsPanel
-                    order={selectedOrder}
-                    products={products}
-                    variant="modal"
-                    onClose={() => setSelectedOrder(null)}
-                    onCopyFull={copyFullOrderDetails}
-                    onCopy={copyToClipboard}
-                    onDelete={(id) => { deleteOrder(id); setSelectedOrder(null); }}
-                    onTogglePayment={togglePaymentStatus}
-                    onRecordAdvance={recordAdvance}
-                    onUpdateStatus={updateOrderStatus}
-                    onEditNote={updateOrderNote}
-                    onOrderPatched={patchSelectedOrder}
-                  />
-                </div>
-              </div>
-            )}
 
             {/* Desktop split view */}
             <div className="hidden lg:grid grid-cols-12 gap-4 h-[calc(100vh-220px)] min-h-[28rem]">
