@@ -250,7 +250,9 @@ function PublicLayout() {
         </Suspense>
       </main>
 
-      <Footer onTrackOrder={goTrackOrder} onSelectCategory={setCategory} />
+      {!isCheckoutPage && !isConfirmationPage && !isAccountPage && !isNotFoundPage && (
+        <Footer onTrackOrder={goTrackOrder} onSelectCategory={setCategory} />
+      )}
 
       {/* Mobile Customer Menu */}
       <CustomerMenu
