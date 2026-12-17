@@ -104,6 +104,41 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const registerWithPassword = useCallback(async ({ name, email, mobile, password }) => {
+    try {
+      const res = await fetch(`${API_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: String(name || '').trim() || undefined,
+          email: String(email || '').trim() || undefined,
+          mobile: String(mobile || '').trim(),
+          password,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { error: data.error || 'Registration failed' };
+      }
+      const token = data.session?.access_token || data.token;
+      const sessionUser = data.session?.user || data.user;
+      if (!token || !sessionUser) {
+        return { error: 'Registration failed' };
+      }
+      setToken(token);
+      setUser({
+        id: sessionUser.id,
+        name: sessionUser.name || name || '',
+        email: sessionUser.email || email || '',
+        phone: sessionUser.mobile || sessionUser.phone || mobile || null,
+        avatar_url: null,
+      });
+      return { user: sessionUser, error: null };
+    } catch (err) {
+      return { error: err.message || 'Registration failed' };
+    }
+  }, []);
+
   const logout = useCallback(() => {
     setUser(null);
     clearCustomerToken();
@@ -136,6 +171,7 @@ export function AuthProvider({ children }) {
       loading,
       loginWithGoogle,
       loginWithPassword,
+      registerWithPassword,
       logout,
       updatePhone
     }}>

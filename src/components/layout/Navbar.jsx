@@ -121,16 +121,25 @@ const Navbar = ({ selectedCategory, onSelectCategory, onTrackOrder, onOpenCart, 
                             </button>
                         </div>
 
-                        {/* Account */}
+                        {/* Account / Sign In */}
                         <button
                             onClick={() => navigate('/account')}
-                            className="w-10 h-10 rounded-xl bg-zinc-50 hover:bg-zinc-100 flex items-center justify-center active:scale-95 transition-all border border-zinc-200/80 overflow-hidden text-zinc-700"
+                            className={`h-10 rounded-xl bg-zinc-50 hover:bg-zinc-100 flex items-center justify-center gap-2 active:scale-95 transition-all border border-zinc-200/80 overflow-hidden text-zinc-700 ${
+                                isLoggedIn && user?.avatar_url ? 'w-10' : 'px-3'
+                            }`}
                             aria-label={isLoggedIn ? 'Account' : 'Sign in'}
                         >
                             {isLoggedIn && user?.avatar_url ? (
                                 <img src={user.avatar_url} alt="" className="w-full h-full rounded-xl object-cover" referrerPolicy="no-referrer" />
                             ) : (
-                                <User size={18} className="text-zinc-600" />
+                                <>
+                                    <User size={16} className="text-zinc-600 shrink-0" />
+                                    <span className="text-xs font-semibold text-zinc-700 whitespace-nowrap">
+                                        {isLoggedIn
+                                            ? (user?.name?.split(' ')[0] || (language === 'bn' ? 'অ্যাকাউন্ট' : 'Account'))
+                                            : (language === 'bn' ? 'সাইন ইন' : 'Sign In')}
+                                    </span>
+                                </>
                             )}
                         </button>
 

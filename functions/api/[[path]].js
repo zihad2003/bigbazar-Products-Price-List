@@ -2345,6 +2345,26 @@ app.get('/settings-img/:type/:id', async (c) => {
 // AUTH ROUTES
 // ============================================
 
+let _customersTableEnsured = false;
+async function ensureCustomersTable(conn) {
+  if (_customersTableEnsured) return;
+  try {
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS customers (
+        id VARCHAR(64) PRIMARY KEY,
+        name VARCHAR(255) NULL,
+        email VARCHAR(255) NULL UNIQUE,
+        mobile VARCHAR(40) NOT NULL UNIQUE,
+        password_hash VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+    _customersTableEnsured = true;
+  } catch (err) {
+    console.warn('ensureCustomersTable:', err?.message || err);
+  }
+}
+
 app.post('/auth/register', async (c) => {
   if (!(await checkRateLimitKV(c, 'register', 3, 60000))) {
     return c.json({ error: 'Too many registration attempts. Please try again after a minute.' }, 429);
@@ -2354,6 +2374,7 @@ app.post('/auth/register', async (c) => {
   if (!mobile || !password) return c.json({ error: 'Mobile and Password are required' }, 400);
 
   const conn = getDb(c.env);
+  await ensureCustomersTable(conn);
   const id = crypto.randomUUID();
   const hash = await bcrypt.hash(password, 10);
 
@@ -6419,7 +6440,13 @@ app.get('/account/me', requireCustomerAuth, async (c) => {
 
   const conn = getDb(c.env);
   try {
-    const rows = await conn.execute('SELECT id, name, email, avatar_url, phone, created_at FROM users WHERE id = ?', [customer.id]);
+    let rows = await conn.execute('SELECT id, name, email, avatar_url, phone, created_at FROM users WHERE id = ?', [customer.id]);
+    if (!rows.length) {
+      rows = await conn.execute(
+        'SELECT id, name, email, NULL AS avatar_url, mobile AS phone, created_at FROM customers WHERE id = ?',
+        [customer.id]
+      );
+    }
     if (rows.length === 0) return c.json({ error: 'User not found' }, 404);
     const responseData = { user: rows[0] };
     await kvSet(c, cacheKey, responseData, 120);
@@ -6444,6 +6471,7 @@ app.put('/account/me', requireCustomerAuth, async (c) => {
   const conn = getDb(c.env);
   try {
     await conn.execute('UPDATE users SET phone = ? WHERE id = ?', [normalizedPhone, customer.id]);
+    await conn.execute('UPDATE customers SET mobile = ? WHERE id = ?', [normalizedPhone, customer.id]).catch(() => {});
     await kvDelete(c, `cache:user:${customer.id}`);
     return c.json({ success: true, phone: normalizedPhone });
   } catch (err) {

@@ -1,10 +1,10 @@
-﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { API_URL, getToken } from '../api/client';
 import GuestTrack from '../components/GuestTrack';
-import { Package, LogOut, Phone, ChevronRight, ShoppingBag, Clock, CheckCircle2, Truck, XCircle, User, Bell, BellRing } from 'lucide-react';
+import { Package, LogOut, Phone, ChevronRight, ShoppingBag, Clock, CheckCircle2, Truck, XCircle, User, Bell, BellRing, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import {
   pushSupported,
   enableBrowserPush,
@@ -47,7 +47,7 @@ const ORDER_STATUS_CONFIG = {
 };
 
 export default function AccountPage() {
-  const { user, isLoggedIn, loading: authLoading, loginWithGoogle, logout } = useAuth();
+  const { user, isLoggedIn, loading: authLoading, loginWithGoogle, loginWithPassword, registerWithPassword, logout } = useAuth();
   const { language, t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -55,6 +55,13 @@ export default function AccountPage() {
   const googleScriptLoaded = useGoogleScript();
   const googleBtnRef = useRef(null);
   const ordersSectionRef = useRef(null);
+
+  const [authMode, setAuthMode] = useState(() =>
+    searchParams.get('mode') === 'signup' ? 'signup' : 'signin'
+  );
+  const [authForm, setAuthForm] = useState({ name: '', identifier: '', mobile: '', email: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [orders, setOrders] = useState([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
@@ -287,58 +294,250 @@ export default function AccountPage() {
     return <GuestTrack />;
   }
 
-  // Not logged in — show sign-in page
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    if (authSubmitting) return;
+    setLoginError('');
+
+    if (authMode === 'signin') {
+      const idVal = authForm.identifier.trim();
+      if (!idVal || !authForm.password) {
+        setLoginError(
+          language === 'bn'
+            ? 'মোবাইল নম্বর/ইমেইল এবং পাসওয়ার্ড দিন।'
+            : 'Please enter your mobile/email and password.'
+        );
+        return;
+      }
+      setAuthSubmitting(true);
+      const isEmail = idVal.includes('@');
+      const res = await loginWithPassword({
+        email: isEmail ? idVal : '',
+        mobile: isEmail ? '' : idVal,
+        password: authForm.password,
+      });
+      setAuthSubmitting(false);
+      if (res?.error) setLoginError(res.error);
+      return;
+    }
+
+    // Sign Up
+    const cleanName = authForm.name.trim();
+    const cleanMobile = authForm.mobile.trim();
+    const cleanEmail = authForm.email.trim();
+    if (!cleanName || !cleanMobile || !authForm.password) {
+      setLoginError(
+        language === 'bn'
+          ? 'নাম, মোবাইল নম্বর এবং পাসওয়ার্ড দিন।'
+          : 'Name, mobile number, and password are required.'
+      );
+      return;
+    }
+    if (authForm.password.length < 6) {
+      setLoginError(
+        language === 'bn'
+          ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'Password must be at least 6 characters.'
+      );
+      return;
+    }
+    setAuthSubmitting(true);
+    const res = await registerWithPassword({
+      name: cleanName,
+      mobile: cleanMobile,
+      email: cleanEmail,
+      password: authForm.password,
+    });
+    setAuthSubmitting(false);
+    if (res?.error) setLoginError(res.error);
+  };
+
+  // Not logged in — show professional Sign In / Sign Up card
   if (!isLoggedIn) {
+    const isSignUp = authMode === 'signup';
     return (
-      <div className="min-h-[60vh] flex items-center justify-center px-4 py-10 md:py-16">
-        <div className="w-full max-w-md text-center space-y-8">
+      <div className="min-h-[70vh] flex items-center justify-center px-4 py-10 md:py-14">
+        <div className="w-full max-w-md bg-white border border-zinc-200/80 rounded-3xl p-6 sm:p-8 shadow-xl shadow-black/5 space-y-6">
           {/* Header */}
-          <div className="space-y-3">
-            <div className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center ${fromTrackOrder ? 'bg-[#ce112d]/10' : 'bg-zinc-100'}`}>
+          <div className="text-center space-y-2">
+            <div className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center ${fromTrackOrder ? 'bg-[#ce112d]/10' : 'bg-zinc-100'}`}>
               {fromTrackOrder ? (
-                <Package size={36} className="text-[#ce112d]" />
+                <Package size={26} className="text-[#ce112d]" />
               ) : (
-                <User size={36} className="text-zinc-400" />
+                <User size={26} className="text-[#ce112d]" />
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-content-primary">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-zinc-900 tracking-tight">
               {fromTrackOrder
                 ? (language === 'bn' ? 'অর্ডার ট্র্যাক করতে সাইন ইন করুন' : 'Sign in to track your order')
-                : (language === 'bn' ? 'আপনার একাউন্টে লগ ইন করুন' : 'Sign in to your account')}
+                : isSignUp
+                  ? (language === 'bn' ? 'নতুন অ্যাকাউন্ট তৈরি করুন' : 'Create your account')
+                  : (language === 'bn' ? 'স্বাগতম! সাইন ইন করুন' : 'Welcome back')}
             </h1>
-            <p className="text-sm text-content-secondary px-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-500 leading-relaxed">
               {fromTrackOrder
                 ? (language === 'bn'
-                  ? 'আপনার প্রোফাইলে সংরক্ষিত মোবাইল নম্বরের সাথে যুক্ত অর্ডার দেখতে সাইন ইন করুন।'
-                  : 'Please sign in to view orders linked to the mobile number saved on your profile.')
+                  ? 'আপনার প্রোফাইলের সাথে যুক্ত অর্ডারগুলো দেখতে সাইন ইন করুন।'
+                  : 'Sign in to view orders linked to your account.')
                 : (language === 'bn'
-                  ? 'আপনার অর্ডার ট্র্যাক করুন এবং সহজে কেনাকাটা করুন'
-                  : 'Track your orders and shop with ease')}
+                  ? 'অর্ডার ট্র্যাক করতে এবং দ্রুত চেকআউট করতে লগইন করুন'
+                  : 'Track orders and enjoy faster checkout')}
             </p>
           </div>
 
-          {/* Google Sign-In Button */}
-          <div className="flex justify-center w-full">
-            {googleClientId ? (
-              <div ref={googleBtnRef} className="min-h-[44px] w-full max-w-[320px] flex justify-center" />
-            ) : (
-              <div className="w-full max-w-[320px] text-sm text-content-muted p-4 bg-zinc-100 rounded-xl">
-                {language === 'bn' ? 'গুগল লগইন এখনও কনফিগার করা হয়নি।' : 'Google login is not configured yet.'}
-              </div>
-            )}
+          {/* Sign In / Sign Up Tabs */}
+          <div className="grid grid-cols-2 p-1 rounded-2xl bg-zinc-100 border border-zinc-200/70">
+            {[
+              { id: 'signin', label: language === 'bn' ? 'সাইন ইন' : 'Sign In' },
+              { id: 'signup', label: language === 'bn' ? 'সাইন আপ' : 'Sign Up' },
+            ].map((tab) => {
+              const active = authMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setAuthMode(tab.id);
+                    setLoginError('');
+                  }}
+                  className={`h-10 rounded-xl text-xs font-bold transition-all ${
+                    active
+                      ? 'bg-white text-zinc-900 shadow-sm'
+                      : 'text-zinc-500 hover:text-zinc-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          {loginError && (
-            <p className="text-sm text-red-500 bg-red-50 p-3 rounded-xl">{loginError}</p>
+          {/* Password / Mobile Form */}
+          <form onSubmit={handleAuthSubmit} className="space-y-3">
+            {isSignUp && (
+              <>
+                <div className="relative">
+                  <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="text"
+                    required
+                    value={authForm.name}
+                    onChange={(e) => setAuthForm((p) => ({ ...p, name: e.target.value }))}
+                    placeholder={language === 'bn' ? 'আপনার পুরো নাম' : 'Full name'}
+                    className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#ce112d] focus:bg-white transition-colors"
+                  />
+                </div>
+                <div className="relative">
+                  <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    value={authForm.mobile}
+                    onChange={(e) => setAuthForm((p) => ({ ...p, mobile: e.target.value.replace(/[^0-9+]/g, '') }))}
+                    placeholder="01XXXXXXXXX"
+                    className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#ce112d] focus:bg-white transition-colors"
+                  />
+                </div>
+                <div className="relative">
+                  <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                  <input
+                    type="email"
+                    value={authForm.email}
+                    onChange={(e) => setAuthForm((p) => ({ ...p, email: e.target.value }))}
+                    placeholder={language === 'bn' ? 'ইমেইল (ঐচ্ছিক)' : 'Email (optional)'}
+                    className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#ce112d] focus:bg-white transition-colors"
+                  />
+                </div>
+              </>
+            )}
+
+            {!isSignUp && (
+              <div className="relative">
+                <User size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  required
+                  value={authForm.identifier}
+                  onChange={(e) => setAuthForm((p) => ({ ...p, identifier: e.target.value }))}
+                  placeholder={language === 'bn' ? 'মোবাইল নম্বর বা ইমেইল' : 'Mobile number or email'}
+                  className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#ce112d] focus:bg-white transition-colors"
+                />
+              </div>
+            )}
+
+            <div className="relative">
+              <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={authForm.password}
+                onChange={(e) => setAuthForm((p) => ({ ...p, password: e.target.value }))}
+                placeholder={
+                  isSignUp
+                    ? (language === 'bn' ? 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'Password (min 6 characters)')
+                    : (language === 'bn' ? 'পাসওয়ার্ড' : 'Password')
+                }
+                className="w-full h-11 pl-10 pr-10 rounded-xl bg-zinc-50 border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-[#ce112d] focus:bg-white transition-colors"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 p-1"
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+
+            {loginError && (
+              <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200/80 px-3 py-2.5 rounded-xl text-left">
+                {loginError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="w-full h-11 rounded-xl bg-[#ce112d] hover:bg-[#b00e26] text-white text-xs font-bold uppercase tracking-wider shadow-md shadow-red-600/15 transition-all flex items-center justify-center gap-2 disabled:opacity-60 active:scale-[0.99]"
+            >
+              {authSubmitting && <Loader2 size={15} className="animate-spin" />}
+              <span>
+                {isSignUp
+                  ? (language === 'bn' ? 'অ্যাকাউন্ট খুলুন' : 'Create Account')
+                  : (language === 'bn' ? 'সাইন ইন করুন' : 'Sign In')}
+              </span>
+            </button>
+          </form>
+
+          {/* Divider */}
+          {googleClientId && (
+            <>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-zinc-200" />
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  {language === 'bn' ? 'অথবা' : 'or'}
+                </span>
+                <div className="flex-1 h-px bg-zinc-200" />
+              </div>
+
+              {/* Google Sign-In Button */}
+              <div className="flex justify-center w-full">
+                <div ref={googleBtnRef} className="min-h-[44px] w-full max-w-[320px] flex justify-center" />
+              </div>
+            </>
           )}
 
           {/* Continue as guest */}
-          <button
-            onClick={() => navigate('/')}
-            className="text-sm text-content-tertiary hover:text-content-primary transition-colors"
-          >
-            {language === 'bn' ? '← কেনাকাটা চালিয়ে যান' : '← Continue shopping'}
-          </button>
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 transition-colors"
+            >
+              {language === 'bn' ? '← কেনাকাটা চালিয়ে যান' : '← Continue shopping as guest'}
+            </button>
+          </div>
         </div>
       </div>
     );
