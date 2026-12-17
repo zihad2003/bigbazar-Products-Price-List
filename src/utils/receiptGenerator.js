@@ -1,10 +1,41 @@
 /**
  * Standard Order Receipt Image Generator (HTML5 Canvas -> PNG)
- * Clean, focused layout prioritizing Products & Delivery Info with the official Big Bazar logo.
+ * Clean, product-focused layout with official Big Bazar logo, 15% full-page watermark,
+ * reliable image loading, and Thank You footer.
  */
+import officialLogoUrl from '../assets/bigbazar-logo.png';
 
-function fetchImageViaBlob(url, timeoutMs = 6000) {
+function loadImageElement(src, useCors = false, timeoutMs = 8000) {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, timeoutMs);
+
+    const finish = (img) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(img);
+    };
+
+    const img = new Image();
+    if (useCors) img.crossOrigin = 'anonymous';
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+}
+
+function fetchImageViaBlob(url, timeoutMs = 8000) {
   if (!url) return Promise.resolve(null);
+  if (url.startsWith('data:') || url.startsWith('blob:')) {
+    return loadImageElement(url, false, timeoutMs);
+  }
   return new Promise((resolve) => {
     let settled = false;
     const timer = setTimeout(() => {
@@ -32,7 +63,7 @@ function fetchImageViaBlob(url, timeoutMs = 6000) {
     fetch(resolvedUrl, { mode: isSameOrigin ? 'same-origin' : 'cors' })
       .then((res) => (res.ok ? res.blob() : null))
       .then((blob) => {
-        if (!blob) return finish(null);
+        if (!blob || (blob.type && !blob.type.startsWith('image/'))) return finish(null);
         const objectUrl = URL.createObjectURL(blob);
         const img = new Image();
         img.onload = () => {
@@ -49,18 +80,22 @@ function fetchImageViaBlob(url, timeoutMs = 6000) {
   });
 }
 
-async function loadSafeImage(url, timeoutMs = 6000) {
+async function loadSafeImage(url, timeoutMs = 8000) {
   if (!url) return null;
   const direct = await fetchImageViaBlob(url, timeoutMs);
   if (direct) return direct;
 
-  // Fallback through weserv CORS proxy for external URLs that block CORS fetch
-  const abs =
+  const resolvedUrl =
     typeof window !== 'undefined' && url.startsWith('/')
       ? `${window.location.origin}${url}`
       : url;
-  if (/^https?:\/\//i.test(abs) && !abs.includes('images.weserv.nl')) {
-    const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(abs)}&w=600&q=85&output=png`;
+
+  const viaImgTag = await loadImageElement(resolvedUrl, true, timeoutMs);
+  if (viaImgTag) return viaImgTag;
+
+  // Fallback through weserv CORS proxy for external URLs that block CORS fetch
+  if (/^https?:\/\//i.test(resolvedUrl) && !resolvedUrl.includes('images.weserv.nl')) {
+    const proxied = `https://images.weserv.nl/?url=${encodeURIComponent(resolvedUrl)}&w=600&q=85&output=png`;
     return fetchImageViaBlob(proxied, timeoutMs);
   }
   return null;
@@ -138,7 +173,6 @@ function drawCoverImageTop(ctx, img, x, y, w, h, r = 10) {
     offsetX = x - (drawW - w) / 2;
   } else {
     drawH = w / imgRatio;
-    // Bias toward the top (15% from top instead of 50%) for fashion items
     offsetY = y - (drawH - h) * 0.15;
   }
   ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
@@ -175,11 +209,6 @@ function formatTaka(amount) {
 /**
  * Generates a clean PNG receipt on an HTML5 Canvas focused on Products & Delivery Info.
  * Returns { dataUrl, blob, filename } so callers can preview, share, or download.
- *
- * @param {Object} params
- * @param {Object} params.order - Raw order object
- * @param {Array} params.items - Array of { name, color, size, sku, qty, serialNo, imageUrl, fallbackImageUrl }
- * @param {Object} params.summary - { ref, dateStr, trackCode, status, customerName, customerPhone, customerEmail, isGift, recipientName, recipientPhone, deliveryArea, upazila, address, paymentLabel, paymentValue, subtotal, deliveryCharge, total, advancePaid, dueAmount, refunded, note }
  */
 export async function generateOrderReceiptImage({ order, items = [], summary = {} }) {
   const scale = 2; // 2x Retina sharpness
@@ -188,9 +217,9 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   const CONTENT_W = W - PAD * 2;
   const FONT = '"Inter", "Segoe UI", "Noto Sans Bengali", Arial, sans-serif';
 
-  // Load official Big Bazar logo + all item images concurrently
+  // Load bundled official Big Bazar logo + all item images concurrently
   const [logoImg, loadedImages] = await Promise.all([
-    loadImageWithFallback('/logo512.png', '/logo192.png'),
+    loadImageWithFallback(officialLogoUrl, '/logo512.png').then((img) => img || loadSafeImage('/logo192.png')),
     Promise.all(
       items.map((item) => loadImageWithFallback(item.imageUrl, item.fallbackImageUrl))
     ),
@@ -237,11 +266,11 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   const noteLines = summary.note ? wrapText(mCtx, `Note: ${summary.note}`, CONTENT_W - 28, 3) : [];
   const noteBoxH = noteLines.length ? 20 + noteLines.length * 18 + 12 : 0;
 
-  const headerH = 88;
+  const headerH = 84;
   const metaH = 44;
   const itemsHeaderH = 36;
   const totalsH = 166;
-  const footerH = 42;
+  const footerH = 54;
 
   const totalH =
     8 + // top crimson bar
@@ -270,16 +299,27 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, totalH);
 
+  // ── Full-Page 15% Transparent Official Logo Watermark ──────────────────────
+  if (logoImg) {
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    const wmSize = Math.min(W * 0.68, totalH * 0.62);
+    const wmX = (W - wmSize) / 2;
+    const wmY = (totalH - wmSize) / 2;
+    drawContainImage(ctx, logoImg, wmX, wmY, wmSize, wmSize, 0);
+    ctx.restore();
+  }
+
   // Top crimson bar
   ctx.fillStyle = '#ce112d';
   ctx.fillRect(0, 0, W, 8);
 
   let y = 24;
 
-  // ── 1. Official Main Brand Header (Emblem + Italic BIG BAZAR Wordmark) ────
-  const logoBox = 64;
+  // ── 1. Official Main Brand Header (No URL/Phone under logo) ────────────────
+  const logoBox = 62;
   if (logoImg) {
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     roundRect(ctx, PAD, y, logoBox, logoBox, 10);
     ctx.fill();
     ctx.strokeStyle = '#e2e8f0';
@@ -299,20 +339,17 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     ctx.textBaseline = 'alphabetic';
   }
 
-  // Main Navbar-style italic wordmark: BIG (crimson) BAZAR (black)
+  // Main Navbar-style italic wordmark centered vertically beside logo
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
+  ctx.textBaseline = 'middle';
   const wordX = PAD + logoBox + 14;
-  ctx.font = `italic 900 27px ${FONT}`;
+  ctx.font = `italic 900 28px ${FONT}`;
   ctx.fillStyle = '#ce112d';
-  ctx.fillText('BIG', wordX, y + 29);
+  ctx.fillText('BIG', wordX, y + logoBox / 2);
   const bigW = ctx.measureText('BIG').width;
   ctx.fillStyle = '#0f172a';
-  ctx.fillText('BAZAR', wordX + bigW + 6, y + 29);
-
-  ctx.fillStyle = '#64748b';
-  ctx.font = `500 12px ${FONT}`;
-  ctx.fillText('onlinebigbazar.com  •  01857045449', wordX, y + 50);
+  ctx.fillText('BAZAR', wordX + bigW + 6, y + logoBox / 2);
+  ctx.textBaseline = 'alphabetic';
 
   // Right side: Order # + Status Badge
   ctx.textAlign = 'right';
@@ -342,7 +379,7 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   y += headerH - 12;
 
   // ── 2. Compact Meta Bar ────────────────────────────────────────────────────
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
   roundRect(ctx, PAD, y, CONTENT_W, metaH, 8);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
@@ -378,7 +415,7 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   itemLayouts.forEach((item, idx) => {
     const rowY = y;
     const isEven = idx % 2 === 1;
-    ctx.fillStyle = isEven ? '#f8fafc' : '#ffffff';
+    ctx.fillStyle = isEven ? 'rgba(248, 250, 252, 0.84)' : 'rgba(255, 255, 255, 0.84)';
     ctx.fillRect(PAD, rowY, CONTENT_W, item.rowH);
     ctx.strokeStyle = '#e2e8f0';
     ctx.lineWidth = 1;
@@ -454,7 +491,7 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   // ── 4. Delivery & Customer Info ────────────────────────────────────────────
   // Left card: Customer
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
   roundRect(ctx, PAD, y, halfW, deliveryBoxH, 10);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
@@ -494,7 +531,7 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   // Right card: Delivery Address
   const rx = PAD + halfW + 14;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
   roundRect(ctx, rx, y, halfW, deliveryBoxH, 10);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
@@ -525,8 +562,8 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
 
   y += deliveryBoxH + 16;
 
-  // ── 5. Clean Payment Summary (No extra policy text) ────────────────────────
-  ctx.fillStyle = '#f8fafc';
+  // ── 5. Clean Payment Summary ───────────────────────────────────────────────
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.86)';
   roundRect(ctx, PAD, y, CONTENT_W, totalsH, 10);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
@@ -581,7 +618,7 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
   // ── 6. Optional Note ───────────────────────────────────────────────────────
   if (noteLines.length) {
     y += 12;
-    ctx.fillStyle = '#fffbeb';
+    ctx.fillStyle = 'rgba(255, 251, 235, 0.9)';
     roundRect(ctx, PAD, y, CONTENT_W, noteBoxH, 8);
     ctx.fill();
     ctx.strokeStyle = '#fde68a';
@@ -595,12 +632,15 @@ export async function generateOrderReceiptImage({ order, items = [], summary = {
     y += noteBoxH;
   }
 
-  // ── 7. Minimal Footer ──────────────────────────────────────────────────────
+  // ── 7. Thank You Footer ────────────────────────────────────────────────────
   y += 14;
   ctx.textAlign = 'center';
+  ctx.fillStyle = '#0f172a';
+  ctx.font = `700 14px ${FONT}`;
+  ctx.fillText('Thank you for shopping with Big Bazar!', W / 2, y + 18);
   ctx.fillStyle = '#64748b';
-  ctx.font = `500 11.5px ${FONT}`;
-  ctx.fillText('Big Bazar Baraiyarhat  •  onlinebigbazar.com  •  01857045449', W / 2, y + 18);
+  ctx.font = `500 11px ${FONT}`;
+  ctx.fillText('We appreciate your trust in us.', W / 2, y + 36);
 
   const dataUrl = canvas.toDataURL('image/png');
   const filename = `BigBazar-Receipt-${summary.ref || 'Order'}.png`;

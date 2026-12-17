@@ -739,7 +739,10 @@ export default function OrderDetailsPanel({
         (idx === 0 ? order.product_image || order.image_url : null) ||
         null;
       const chosenPhoto = photos[0] || fallbackImg;
-      const imageUrl = chosenPhoto ? getOptimizedUrl(chosenPhoto, mediaSizes.thumbnail) : null;
+      const isLocalPath = typeof chosenPhoto === 'string' && chosenPhoto.startsWith('/');
+      const optimizedUrl = chosenPhoto ? getOptimizedUrl(chosenPhoto, mediaSizes.thumbnail) : null;
+      const imageUrl = isLocalPath ? chosenPhoto : optimizedUrl;
+      const fallbackImageUrl = isLocalPath ? optimizedUrl : chosenPhoto;
       return {
         name: item.name,
         color: orderedColor || null,
@@ -748,7 +751,7 @@ export default function OrderDetailsPanel({
         qty: item.qty || 1,
         serialNo: p?.serial_no || null,
         imageUrl,
-        fallbackImageUrl: chosenPhoto || null,
+        fallbackImageUrl: fallbackImageUrl || null,
       };
     });
 
